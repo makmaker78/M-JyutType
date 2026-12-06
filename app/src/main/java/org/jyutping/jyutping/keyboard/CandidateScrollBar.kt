@@ -36,8 +36,8 @@ import org.jyutping.jyutping.models.KeyboardForm
 
 @Composable
 fun CandidateScrollBar() {
-        val expanderWidth: Dp = 48.dp
-        val dividerHeight: Dp = 28.dp
+        val expanderWidth: Dp = 44.dp
+        val dividerHeight: Dp = 24.dp
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val commentStyle by context.commentStyle.collectAsState()
@@ -106,7 +106,7 @@ fun CandidateScrollBar() {
                                 Icon(
                                         imageVector = ImageVector.vectorResource(id = R.drawable.chevron_down),
                                         contentDescription = null,
-                                        modifier = Modifier.size(24.dp),
+                                        modifier = Modifier.size(20.dp),
                                         tint = if (isDarkMode) Color.White else Color.Black
                                 )
                         }

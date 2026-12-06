@@ -1150,7 +1150,17 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 }
                         }
                         withContext(Dispatchers.Main) {
-                                currentInputConnection.setComposingText(mark, 1)
+                                // 聲調快捷：長按綁定聲調後，把聲調數字顯示在預編輯文字裡，
+                                // 與原版 QWERTY 直接按數字鍵的顯示一致（dim → dim4）。
+                                // 候選註釋本來就是 Full 讀音（如 dim4），所以候選欄與輸入框
+                                // 兩處都能看到同一個數字，不會一邊有、一邊沒有。
+                                //
+                                // 關鍵是「替換」不是「追加」：先把 mark 末尾既有的聲調數字剝掉，
+                                // 再補上新的。這樣把 1 改成 2 得到的是 dim2，不會變成 dim12
+                                //（兩個數字連寫，即「一二」）。
+                                val toneStrippedMark: String = mark.dropLastWhile { it.isCantoneseToneDigit }
+                                val visibleMark: String = toneStrippedMark + (tone?.toString() ?: PresetString.EMPTY)
+                                currentInputConnection.setComposingText(visibleMark, 1)
                                 nineKeyCachedCandidates = suggestions
                                 updateSidebarEntries(shouldRefresh = true)
                                 updateInputSessionStates()
