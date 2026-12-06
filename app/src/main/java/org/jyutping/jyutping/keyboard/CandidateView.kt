@@ -50,7 +50,7 @@ fun CandidateView(
                         }
                         // 水平留白保留上一轮加大的 16/18dp（「字不要挤在一起」仍然有效），
                         // 但字號全部回到原版：放大後的候選字過於搶眼。
-                        .padding(horizontal = if (candidate.isCantonese) 16.dp else 18.dp)
+                        .padding(horizontal = if (candidate.isCantonese) 8.dp else 10.dp)
                         .fillMaxHeight(),
                 contentAlignment = Alignment.Center
         ) {
