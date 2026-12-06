@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -131,7 +130,6 @@ fun SettingsScreen(height: Dp) {
         val isWifiOnlyLexiconUpdateOn by context.isWifiOnlyLexiconUpdateOn.collectAsState()
         val backspaceSwipeSensitivity by context.backspaceSwipeSensitivity.collectAsState()
         val isToneShortcutOn by context.toneShortcutEnabled.collectAsState()
-        val toneShortcutMode by context.toneShortcutMode.collectAsState()
         val isTransferringMemory by InputMemoryHelper.shared(context).isTransferring.collectAsState()
         var isTryingToClearInputMemory by remember { mutableStateOf(false) }
         var page by remember { mutableStateOf(SettingsPage.Main) }
@@ -401,41 +399,13 @@ fun SettingsScreen(height: Dp) {
                                                 fontSize = 11.sp,
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
                                         )
-                                        // 總開關關閉時不顯示方式選擇，避免用戶以為還能生效。
                                         if (isToneShortcutOn) {
-                                                SettingsChoiceRow(
-                                                        title = stringResource(id = R.string.keyboard_settings_tone_shortcut_mode_title),
-                                                        options = listOf(
-                                                                stringResource(id = R.string.keyboard_settings_tone_shortcut_mode_longpress),
-                                                                stringResource(id = R.string.keyboard_settings_tone_shortcut_mode_bar)
-                                                        ),
-                                                        selectedIndex = (toneShortcutMode - 1).coerceIn(0, 1),
-                                                        tint = tintColor,
-                                                        view = view,
-                                                        context = context
-                                                ) { index ->
-                                                        context.updateToneShortcutMode(index + 1)
-                                                }
                                                 Text(
                                                         text = stringResource(id = R.string.keyboard_settings_tone_shortcut_mode_subtitle),
                                                         color = tintColor.copy(alpha = 0.6f),
                                                         fontSize = 11.sp,
                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
                                                 )
-                                                // 聲調欄可以被拖到鍵盤上任何位置，這裡提供一鍵復位。
-                                                if (toneShortcutMode == 2) {
-                                                        SettingsActionRow(
-                                                                icon = Icons.Outlined.RestartAlt,
-                                                                text = stringResource(id = R.string.keyboard_settings_tone_shortcut_reset_position),
-                                                                tint = tintColor,
-                                                                enable = true,
-                                                                onClick = {
-                                                                        context.audioFeedback(SoundEffect.Click)
-                                                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                                                        context.resetToneBarOffset()
-                                                                }
-                                                        )
-                                                }
                                         }
                                 }
                         }

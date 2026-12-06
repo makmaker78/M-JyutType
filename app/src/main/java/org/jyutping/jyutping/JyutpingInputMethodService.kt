@@ -516,15 +516,23 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 }
         }
 
-        /** 聲調快捷輸入總開關。關閉後長按彈窗與聲調欄都不生效。 */
+        /**
+         * 聲調快捷輸入開關。
+         *
+         * 開啟後：九宮格**長按** AA/ABC/DEF/GHI/JKL/MNO 這六個鍵，分別為當前音節
+         * 綁定聲調 1/2/3/4/5/6；短按仍然是正常輸入字母。
+         * 關閉後：六個鍵完全恢復原版行為（長按無任何效果）。
+         */
         val toneShortcutEnabled: MutableStateFlow<Boolean> by lazy {
                 MutableStateFlow(sharedPreferences.getBoolean(UserSettingsKey.ToneShortcutEnabled, true))
         }
         fun updateToneShortcutEnabled(value: Boolean) {
                 toneShortcutEnabled.value = value
                 if (value.not()) {
-                        // 關閉總開關時清掉已綁定的聲調，避免關閉後仍殘留篩選效果。
+                        // 關閉開關時清掉已綁定的聲調，避免關閉後仍殘留篩選效果。
                         boundTone.value = null
+                        updateSidebarEntries(shouldRefresh = false)
+                        candidateState.value += 1L
                 }
                 sharedPreferences.edit {
                         putBoolean(UserSettingsKey.ToneShortcutEnabled, value)
@@ -532,52 +540,27 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
 
         /**
-         * 聲調快捷輸入方式：1=長按字母鍵彈聲調面板，2=九宮格上方橫向聲調欄。
+         * 九宮格字母鍵 → 聲調的映射。
          *
-         * **默認 2（聲調欄）**：聲調欄是一眼看得見的浮層，用戶不用先學會「長按」才知道有這功能；
-         * 長按模式屬於「知道之後更順手」的第二選擇，需要在設置裡主動切換。
+         * 映射規則：AA=1、ABC=2、DEF=3、GHI=4、JKL=5、MNO=6。
+         * PQRS / TUV / WXYZ 不參與（長按無效果），避免常用鍵被聲調功能搶走。
+         *
+         * AA 鍵在界面上是左上角那一格（`SpecialKey`），走的是
+         * [nineKeyHandleAmbiguous]，所以單獨用 [aaKeyTone] 表示。
          */
-        val toneShortcutMode: MutableStateFlow<Int> by lazy {
-                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.ToneShortcutMode, 2)
-                MutableStateFlow(savedValue.coerceIn(1, 2))
-        }
-        fun updateToneShortcutMode(value: Int) {
-                val normalized: Int = value.coerceIn(1, 2)
-                toneShortcutMode.value = normalized
-                sharedPreferences.edit {
-                        putInt(UserSettingsKey.ToneShortcutMode, normalized)
-                }
-        }
+        private val toneKeyMap: Map<KeypadCombo, Int> = mapOf(
+                KeypadCombo.ABC to 2,
+                KeypadCombo.DEF to 3,
+                KeypadCombo.GHI to 4,
+                KeypadCombo.JKL to 5,
+                KeypadCombo.MNO to 6
+        )
 
-        /**
-         * 聲調欄浮動位置（相對鍵盤區域左上角，單位 dp）。
-         *
-         * 負值代表「尚未自訂位置」，界面會用默認位置（水平居中、浮在鍵盤最底邊）。
-         * 用戶拖動過之後寫入偏好設置，下次開鍵盤仍然停在他放的位置。
-         */
-        val toneBarOffsetX: MutableStateFlow<Float> by lazy {
-                MutableStateFlow(sharedPreferences.getFloat(UserSettingsKey.ToneBarOffsetX, -1f))
-        }
-        val toneBarOffsetY: MutableStateFlow<Float> by lazy {
-                MutableStateFlow(sharedPreferences.getFloat(UserSettingsKey.ToneBarOffsetY, -1f))
-        }
-        fun updateToneBarOffset(x: Float, y: Float) {
-                toneBarOffsetX.value = x
-                toneBarOffsetY.value = y
-                sharedPreferences.edit {
-                        putFloat(UserSettingsKey.ToneBarOffsetX, x)
-                        putFloat(UserSettingsKey.ToneBarOffsetY, y)
-                }
-        }
-        /** 把聲調欄放回默認位置。 */
-        fun resetToneBarOffset() {
-                toneBarOffsetX.value = -1f
-                toneBarOffsetY.value = -1f
-                sharedPreferences.edit {
-                        remove(UserSettingsKey.ToneBarOffsetX)
-                        remove(UserSettingsKey.ToneBarOffsetY)
-                }
-        }
+        /** AA 鍵（九宮格左上角）對應的聲調。 */
+        val aaKeyTone: Int = 1
+
+        /** 某個九宮格字母鍵長按時對應的聲調；不參與聲調快捷的鍵回傳 null。 */
+        fun toneOfNineKey(combo: KeypadCombo): Int? = toneKeyMap[combo]
 
         /**
          * 目前綁定到「當前音節」的聲調（1-6），null 表示未綁定。
@@ -591,10 +574,13 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         /**
          * 綁定聲調到當前音節。
          *
-         * 傳入 null 或同一個聲調都視為取消綁定（再點一次同一聲調即取消）。
-         * 綁定後立即重新過濾當前候選並刷新預編輯。
+         * 只在**已經輸入音節（緩衝區非空）**時生效：緩衝區為空時沒有「當前音節」可綁，
+         * 直接忽略（此時長按字母鍵仍然是原版行為，不做任何事）。
+         *
+         * 傳入 null 或同一個聲調都視為取消綁定（長按同一個鍵兩次即取消）。
          */
         fun bindTone(tone: Int?) {
+                if (pulses.isEmpty()) return
                 val normalized: Int? = tone?.takeIf { it in 1..6 }
                 boundTone.value = if (normalized == null || normalized == boundTone.value) null else normalized
                 applyBoundTone()
@@ -635,21 +621,21 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         /**
          * 綁定／取消綁定聲調後重新整理候選列表。
          *
-         * 若引擎裡確實沒有這個聲調的字，則取消綁定並還原完整列表，
-         * 避免用戶卡在一個空列表裡無從下手。
+         * 聲調排序是「只重排、不刪除」，所以就算引擎裡沒有這個聲調的字，
+         * 列表也只是維持原樣（聲調相符的排前面），不會清空，
+         * 因此**不做「無匹配就自動取消綁定」**——那會讓用戶以為長按沒反應。
+         * 用戶想換聲調就再長按另一個鍵，想取消就再長按同一個鍵。
          *
-         * 緩衝區還是空的時候（用戶先揀聲調、之後才打字）不做這個判斷——
-         * 那時根本無從知道引擎裡有沒有這個聲調的字，綁定要保留到下一次候選生成為止。
+         * 重新跑一次 [nineKeySuggest]：這樣預編輯文字（mark）也會跟著聲調走，
+         * 用戶能直接看到「dim」變成「dim4」。
          */
         private fun applyBoundTone() {
-                val tone: Int? = boundTone.value
-                if (tone != null && nineKeyCachedCandidates.isNotEmpty()) {
-                        val hasMatch: Boolean = nineKeyCachedCandidates.any { candidate ->
-                                val candidateTone: Int? = JyutpingSyllableTool.firstTone(candidate.lexicon.romanization)
-                                candidate.isNotCantonese || candidateTone == null || candidateTone == tone
-                        }
-                        if (hasMatch.not()) {
-                                boundTone.value = null
+                val current: List<InputPulse> = pulses
+                if (current.isNotEmpty()) {
+                        val firstPulse: InputPulse = current.first()
+                        if (firstPulse is InputPulse.Combined || firstPulse is InputPulse.Ambiguous) {
+                                nineKeySuggest(current, candidateState.value + 1L)
+                                return
                         }
                 }
                 updateSidebarEntries(shouldRefresh = false)
@@ -1257,6 +1243,18 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
         fun nineKeyHandleAmbiguous(sequences: List<List<KeypadCombo>>) {
                 pulses = pulses + InputPulse.Ambiguous(sequences)
+        }
+        /**
+         * 撤回最後寫入的一個九宮格編碼。
+         *
+         * 聲調快捷的六個鍵採用「按下即輸入、長按再撤回」的策略：
+         * 短按完全零延遲（與原版一字不差），長按成立時把剛寫入的那個字母撤掉，
+         * 換成綁定聲調——這樣長按就不會殘留一個多餘的字母。
+         */
+        fun nineKeyRevertLast() {
+                if (pulses.isNotEmpty()) {
+                        pulses = pulses.dropLast(1)
+                }
         }
         fun nineKeyProcess(virtual: VirtualInputKey? = null) {
                 val virtual: VirtualInputKey = virtual ?: VirtualInputKey.letterR

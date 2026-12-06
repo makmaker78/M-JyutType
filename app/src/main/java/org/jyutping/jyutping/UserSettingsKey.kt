@@ -41,14 +41,12 @@ object UserSettingsKey {
         /** 退格键左右滑动的灵敏度。1=灵敏 2=标准 3=迟钝，决定滑动阈值的整体缩放。 */
         const val BackspaceSwipeSensitivity: String = "backspace_swipe_sensitivity"
 
-        /** 声调快捷输入总开关。关闭后长按弹窗与声调栏都不生效。 */
+        /**
+         * 聲調快捷輸入開關。
+         *
+         * 開啟後：九宮格已輸入音節（緩衝區非空）時，AA/ABC/DEF/GHI/JKL/MNO 這六個鍵
+         * 直接為當前音節綁定聲調 1-6；緩衝區為空時這六個鍵照常輸出字母。
+         * 關閉後：六個鍵完全恢復原本的字母輸入邏輯。
+         */
         const val ToneShortcutEnabled: String = "tone_shortcut_enabled"
-
-        /** 声调快捷输入方式。1=长按字母键弹声调面板 2=九宫格上方横向声调栏。 */
-        const val ToneShortcutMode: String = "tone_shortcut_mode"
-
-        /** 聲調欄浮動位置（相對鍵盤區域左上角，單位 dp）。負值代表用默認位置。 */
-        const val ToneBarOffsetX: String = "tone_bar_offset_x"
-
-        const val ToneBarOffsetY: String = "tone_bar_offset_y"
 }

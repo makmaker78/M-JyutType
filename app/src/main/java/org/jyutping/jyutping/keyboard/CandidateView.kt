@@ -48,7 +48,9 @@ fun CandidateView(
                                         onTap = { onTap() }
                                 )
                         }
-                        .padding(horizontal = if (candidate.isCantonese) 8.dp else 10.dp)
+                        // 水平留白加大：原版 8/10dp 时候选字几乎贴着，
+                        // 加大到 16/18dp，字与字之间有呼吸感，也更容易点准。
+                        .padding(horizontal = if (candidate.isCantonese) 16.dp else 18.dp)
                         .fillMaxHeight(),
                 contentAlignment = Alignment.Center
         ) {
@@ -63,31 +65,33 @@ fun CandidateView(
                         Text(
                                 text = if (candidate.isCantonese) (candidate.comment ?: PresetString.SPACE) else PresetString.SPACE,
                                 modifier = Modifier
-                                        .padding(vertical = 2.dp)
-                                        .height(20.dp),
+                                        .padding(vertical = 3.dp)
+                                        .height(22.dp),
                                 color = textColor,
-                                fontSize = with(density) { 12.dp.toSp() },
+                                fontSize = with(density) { 14.dp.toSp() },
                                 overflow = TextOverflow.Ellipsis,
                                 maxLines = 1
                         )
                 }
                 Row(
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                         verticalAlignment = Alignment.CenterVertically
                 ) {
                         numberLabel?.let {
                                 Text(
                                         text = it,
                                         color = textColor.copy(alpha = 0.6f),
-                                        fontSize = with(density) { 10.dp.toSp() }
+                                        fontSize = with(density) { 11.dp.toSp() }
                                 )
                         }
                         Text(
                                 text = candidate.text,
                                 modifier = Modifier
-                                        .padding(bottom = if (commentStyle.isBelow) 16.dp else 0.dp),
+                                        .padding(bottom = if (commentStyle.isBelow) 20.dp else 0.dp),
                                 color = textColor,
-                                fontSize = with(density) { 20.dp.toSp() },
+                                // 原版 20dp，候选字偏小、挤在一起，
+                                // 放大到 26dp，配合加高后的候选栏更好看也更好点。
+                                fontSize = with(density) { 26.dp.toSp() },
                                 overflow = TextOverflow.Ellipsis,
                                 maxLines = 1
                         )

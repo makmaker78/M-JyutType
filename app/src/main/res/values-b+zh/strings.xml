@@ -187,13 +187,9 @@
     <string name="candidate_filter_empty">此讀音暫無候選</string>
     <string name="about_modified_by">Modified by makmaker78</string>
     <string name="about_changelog_heading">關於這個版本</string>
-    <string name="about_changelog_body">基於 yuetyam 開源嘅粵拼輸入法（v0.68.0）二次開發嘅定制版。&#10;&#10;• 詞庫擴充至 216,839 條，支援在線熱詞更新&#10;• 退格手勢：左滑刪字、右滑撤銷、上滑清屏&#10;• 聲調快捷：可拖動的 1-6 聲調欄，或長按字母鍵揀聲調&#10;• 候選「更多」頁加入讀音篩選（按首音節、不帶聲調數字）&#10;• 主鍵盤補上加獨立換行鍵&#10;• 26鍵同三拼加大按鍵、默認靜音同九鍵&#10;• 移除反查功能以縮細體積；署名：Modified by makmaker78&#10;&#10;多謝 yuetyam 開源原項目。</string>
+    <string name="about_changelog_body">基於 yuetyam 開源嘅粵拼輸入法（v0.68.0）二次開發嘅定制版。&#10;&#10;• 詞庫擴充至 216,839 條，支援在線熱詞更新&#10;• 退格手勢：左滑刪字、右滑撤銷、上滑清屏&#10;• 聲調快捷：長按 AA/ABC/DEF/GHI/JKL/MNO 對應聲調 1-6&#10;• 候選「更多」頁加入讀音篩選（按首音節、不帶聲調數字）&#10;• 主鍵盤補上加獨立換行鍵&#10;• 26鍵同三拼加大按鍵、默認靜音同九鍵&#10;• 移除反查功能以縮細體積；署名：Modified by makmaker78&#10;&#10;多謝 yuetyam 開源原項目。</string>
     <string name="settings_section_tone_shortcut">聲調快捷</string>
     <string name="keyboard_settings_tone_shortcut_enabled_title">啟用聲調快捷</string>
-    <string name="keyboard_settings_tone_shortcut_enabled_subtitle">為當前音節指定聲調：長按字母鍵，或者用可拖動的聲調欄</string>
-    <string name="keyboard_settings_tone_shortcut_mode_title">聲調輸入方式</string>
-    <string name="keyboard_settings_tone_shortcut_mode_longpress">長按字母鍵彈出</string>
-    <string name="keyboard_settings_tone_shortcut_mode_bar">浮動聲調欄（可拖動）</string>
-    <string name="keyboard_settings_tone_shortcut_mode_subtitle">二選一；聲調欄可以拖到鍵盤上任何位置</string>
-    <string name="keyboard_settings_tone_shortcut_reset_position">重置聲調欄位置</string>
+    <string name="keyboard_settings_tone_shortcut_enabled_subtitle">長按九宮格字母鍵，為當前音節指定聲調；短按仍然正常輸入字母</string>
+    <string name="keyboard_settings_tone_shortcut_mode_subtitle">AA=1　ABC=2　DEF=3　GHI=4　JKL=5　MNO=6；還未輸入音節時長按無作用</string>
 </resources>
