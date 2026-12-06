@@ -39,8 +39,14 @@ fun NineKeyKeyboard(keyHeight: Dp) {
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
         val extraBottomPadding by context.extraBottomPadding.collectAsState()
         val needsNumberRow by context.needsNumberRow.collectAsState()
+        val toneShortcutEnabled by context.toneShortcutEnabled.collectAsState()
+        val toneShortcutMode by context.toneShortcutMode.collectAsState()
+        // 聲調欄只在「總開關開啟 + 模式 2（橫向聲調欄）」時顯示。
+        // 模式 1（長按彈窗）不佔用任何額外高度。
+        val showToneBar: Boolean = toneShortcutEnabled && toneShortcutMode == 2
         val rowCount: Float = if (needsNumberRow) 5f else 4f
-        val totalHeight: Dp = (keyHeight * rowCount) + PresetConstant.ToolBarHeight.dp
+        val toneBarHeight: Dp = if (showToneBar) ToneShortcutBarHeight else 0.dp
+        val totalHeight: Dp = (keyHeight * rowCount) + PresetConstant.ToolBarHeight.dp + toneBarHeight
         val sidebarUnitHeight: Dp = keyHeight * 3f / 4f
         Column(
                 modifier = Modifier
@@ -67,6 +73,9 @@ fun NineKeyKeyboard(keyHeight: Dp) {
                         } else {
                                 ToolBar()
                         }
+                }
+                if (showToneBar) {
+                        ToneShortcutBar()
                 }
                 if (needsNumberRow) {
                         CantoneseNumberRow(height = keyHeight)

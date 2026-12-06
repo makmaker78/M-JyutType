@@ -188,4 +188,11 @@
     <string name="about_modified_by">Modified by makmaker78</string>
     <string name="about_changelog_heading">About this build</string>
     <string name="about_changelog_body">A customized build based on yuetyam\'s open-source Jyutping IME (v0.68.0).&#10;&#10;• Lexicon expanded to 216,839 entries, with online hot-word updates&#10;• Backspace swipes: left to delete, right to undo, up to clear&#10;• Reading filter in the expanded candidate list (by first syllable, no tone numbers)&#10;• Dedicated newline key added to all main keyboards&#10;• Bigger keys on 26-key and triple-stroke layouts; silent and nine-key by default&#10;• Reverse lookup removed to cut size; footer credit: Modified by makmaker78&#10;&#10;Thanks to yuetyam for open-sourcing the original project.</string>
+    <string name="settings_section_tone_shortcut">Tone Shortcut</string>
+    <string name="keyboard_settings_tone_shortcut_enabled_title">Enable Tone Shortcut</string>
+    <string name="keyboard_settings_tone_shortcut_enabled_subtitle">Bind a tone to the current syllable by long-pressing a letter key or using the tone bar</string>
+    <string name="keyboard_settings_tone_shortcut_mode_title">Tone Entry Method</string>
+    <string name="keyboard_settings_tone_shortcut_mode_longpress">Long-press a key</string>
+    <string name="keyboard_settings_tone_shortcut_mode_bar">Tone bar on top</string>
+    <string name="keyboard_settings_tone_shortcut_mode_subtitle">Pick one method. The other stays available in the settings.</string>
 </resources>

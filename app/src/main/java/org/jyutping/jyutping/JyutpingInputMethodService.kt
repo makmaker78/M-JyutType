@@ -515,6 +515,86 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         putInt(UserSettingsKey.BackspaceSwipeSensitivity, normalized)
                 }
         }
+
+        /** 聲調快捷輸入總開關。關閉後長按彈窗與聲調欄都不生效。 */
+        val toneShortcutEnabled: MutableStateFlow<Boolean> by lazy {
+                MutableStateFlow(sharedPreferences.getBoolean(UserSettingsKey.ToneShortcutEnabled, true))
+        }
+        fun updateToneShortcutEnabled(value: Boolean) {
+                toneShortcutEnabled.value = value
+                if (value.not()) {
+                        // 關閉總開關時清掉已綁定的聲調，避免關閉後仍殘留篩選效果。
+                        boundTone.value = null
+                }
+                sharedPreferences.edit {
+                        putBoolean(UserSettingsKey.ToneShortcutEnabled, value)
+                }
+        }
+
+        /** 聲調快捷輸入方式：1=長按字母鍵彈聲調面板，2=九宮格上方橫向聲調欄。 */
+        val toneShortcutMode: MutableStateFlow<Int> by lazy {
+                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.ToneShortcutMode, 1)
+                MutableStateFlow(savedValue.coerceIn(1, 2))
+        }
+        fun updateToneShortcutMode(value: Int) {
+                val normalized: Int = value.coerceIn(1, 2)
+                toneShortcutMode.value = normalized
+                sharedPreferences.edit {
+                        putInt(UserSettingsKey.ToneShortcutMode, normalized)
+                }
+        }
+
+        /**
+         * 目前綁定到「當前音節」的聲調（1-6），null 表示未綁定。
+         *
+         * 刻意**不進 `pulses` 主序列**：那會打亂九宮格的切分與候選回退邏輯，
+         * 也會污染撤回棧（撤回棧存的是已提交文字，不是編碼）。聲調作為獨立的
+         * 音節屬性，在候選生成後做過濾與排序，與讀音篩選同屬顯示層，互不干擾。
+         */
+        val boundTone: MutableStateFlow<Int?> by lazy { MutableStateFlow(null) }
+
+        /**
+         * 綁定聲調到當前音節。
+         *
+         * 傳入 null 或同一個聲調都視為取消綁定（再點一次同一聲調即取消）。
+         * 綁定後立即重新過濾當前候選並刷新預編輯。
+         */
+        fun bindTone(tone: Int?) {
+                val normalized: Int? = tone?.takeIf { it in 1..6 }
+                boundTone.value = if (normalized == null || normalized == boundTone.value) null else normalized
+                applyBoundTone()
+        }
+
+        /** 清除聲調綁定（重新輸入、切換輸入框時呼叫）。 */
+        fun clearBoundTone() {
+                if (boundTone.value == null) return
+                boundTone.value = null
+                applyBoundTone()
+        }
+
+        /**
+         * 依當前綁定的聲調過濾候選。
+         *
+         * 只保留首音節聲調相符的候選；沒有相符的候選時保留原列表（避免整列清空
+         * 讓用戶無從下手），並把聲調綁定清掉——引擎此時確實沒有這個聲調的字。
+         */
+        private fun applyBoundTone() {
+                val tone: Int? = boundTone.value
+                if (tone == null) {
+                        candidateState.value += 1L
+                        return
+                }
+                val filtered: List<Candidate> = candidates.value.filter { candidate ->
+                        val candidateTone: Int? = JyutpingSyllableTool.firstTone(candidate.lexicon.romanization)
+                        candidateTone == null || candidateTone == tone
+                }
+                if (filtered.isEmpty()) {
+                        boundTone.value = null
+                } else {
+                        candidates.value = filtered
+                }
+                candidateState.value += 1L
+        }
         val preferredInputMode: MutableStateFlow<PreferredInputMode> by lazy {
                 val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.PreferredInputMethodMode, PreferredInputMode.Cantonese.identifier)
                 val mode = PreferredInputMode.modeOf(savedValue)
@@ -994,8 +1074,35 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 )
                         }
                         val suggestions = collected.distinct().take(120)
+                        // 聲調快捷輸入：若已綁定聲調，候選按首音節聲調過濾。
+                        // 過濾後聲調相符的候選排在前面，其餘保留在後面（不清空），
+                        // 這樣用戶仍能看到其他聲調的字，不會因一次點錯就無字可選。
+                        val tone: Int? = boundTone.value
+                        val toneMatched: List<Candidate>
+                        val toneOthers: List<Candidate>
+                        if (tone == null) {
+                                toneMatched = suggestions
+                                toneOthers = emptyList()
+                        } else {
+                                val matched: MutableList<Candidate> = mutableListOf()
+                                val others: MutableList<Candidate> = mutableListOf()
+                                for (candidate in suggestions) {
+                                        val candidateTone: Int? = JyutpingSyllableTool.firstTone(candidate.lexicon.romanization)
+                                        // 非粵語候選（英文、表情）沒有聲調，不受聲調約束。
+                                        if (candidate.isNotCantonese || candidateTone == null) {
+                                                matched.add(candidate)
+                                        } else if (candidateTone == tone) {
+                                                matched.add(candidate)
+                                        } else {
+                                                others.add(candidate)
+                                        }
+                                }
+                                toneMatched = matched
+                                toneOthers = others
+                        }
+                        val finalSuggestions: List<Candidate> = toneMatched + toneOthers
                         val mark: String = run {
-                                val firstCandidate = suggestions.firstOrNull()
+                                val firstCandidate = toneMatched.firstOrNull()
                                 if (firstCandidate?.lexicon?.inputCount == (expansions.firstOrNull()?.size ?: 0)) {
                                         firstCandidate.lexicon.mark
                                 } else {
@@ -1004,7 +1111,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         }
                         withContext(Dispatchers.Main) {
                                 currentInputConnection.setComposingText(mark, 1)
-                                nineKeyCachedCandidates = suggestions
+                                nineKeyCachedCandidates = finalSuggestions
                                 updateSidebarEntries(shouldRefresh = true)
                                 updateInputSessionStates()
                         }
@@ -1025,6 +1132,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 if (pulses.isNotEmpty()) {
                         pulses = emptyList()
                 }
+                clearBoundToneSilently()
         }
         private fun joinedBufferTexts(): String = pulses.joinToString(separator = PresetString.EMPTY) { it.text }
         fun handle(key: VirtualInputKey) {
@@ -1153,6 +1261,11 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 selectedSidebarEntries = emptyList()
         }
 
+        /** 清空輸入緩衝時一併清掉聲調綁定，避免綁定殘留影響下一次輸入。 */
+        private fun clearBoundToneSilently() {
+                boundTone.value = null
+        }
+
         fun selectCandidate(candidate: Candidate? = null, index: Int = 0) {
                 val item: Candidate = candidate ?: candidates.value.getOrNull(index) ?: return
                 commitTextAndRecord(item.text)
@@ -1178,6 +1291,11 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         }
                         KeyboardLayout.NineKey -> pulses = pulses.dropInputUnits(item.lexicon.inputCount)
 
+                }
+                // 選詞後聲調綁定即失效：聲調只作用於「當前這個字」，
+                // 選完進入下一個音節，應由用戶重新指定聲調。
+                if (boundTone.value != null) {
+                        boundTone.value = null
                 }
         }
         /**

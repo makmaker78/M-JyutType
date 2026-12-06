@@ -40,4 +40,10 @@ object UserSettingsKey {
 
         /** 退格键左右滑动的灵敏度。1=灵敏 2=标准 3=迟钝，决定滑动阈值的整体缩放。 */
         const val BackspaceSwipeSensitivity: String = "backspace_swipe_sensitivity"
+
+        /** 声调快捷输入总开关。关闭后长按弹窗与声调栏都不生效。 */
+        const val ToneShortcutEnabled: String = "tone_shortcut_enabled"
+
+        /** 声调快捷输入方式。1=长按字母键弹声调面板 2=九宫格上方横向声调栏。 */
+        const val ToneShortcutMode: String = "tone_shortcut_mode"
 }

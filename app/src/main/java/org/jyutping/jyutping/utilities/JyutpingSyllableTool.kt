@@ -23,4 +23,27 @@ object JyutpingSyllableTool {
          */
         fun firstWithoutTone(romanization: String): String =
                 withoutTone(romanization.substringBefore(' ').trim())
+
+        /**
+         * 取讀音末尾的聲調數字：`ng4` → `4`、`ni1` → `1`。
+         *
+         * 粵拼有第 6 聲（低音調），實際使用的是 1-6；沒有聲調標記時回傳 null。
+         * 只認末尾的單個數字，避免把讀音裡其他位置的數字誤當聲調。
+         */
+        fun toneOf(syllable: String): Int? {
+                val trimmed: String = syllable.trim()
+                if (trimmed.isEmpty()) return null
+                val last: Char = trimmed.last()
+                if (!last.isDigit()) return null
+                val digit: Int = last - '0'
+                return if (digit in 1..6) digit else null
+        }
+
+        /**
+         * 取候選標注中**第一個音節**的聲調數字，例如 `gei2 nin4` → `2`。
+         *
+         * 聲調快捷輸入綁定的是「當前正在輸入的那個字」，與讀音篩選取首音節的
+         * 範圍一致：雙字/多字詞候選的首個音節對應第一個字。
+         */
+        fun firstTone(romanization: String): Int? = toneOf(romanization.substringBefore(' ').trim())
 }
