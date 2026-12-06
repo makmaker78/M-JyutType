@@ -49,7 +49,7 @@ fun ToolBar() {
                 IconButton(
                         onClick = {
                                 context.audioFeedback(SoundEffect.Click)
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                 context.transformTo(KeyboardForm.Settings)
                         },
                         modifier = Modifier.size(buttonSize)
@@ -64,7 +64,7 @@ fun ToolBar() {
                 IconButton(
                         onClick = {
                                 context.audioFeedback(SoundEffect.Click)
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                 context.transformTo(KeyboardForm.LayoutPicker)
                         },
                         modifier = Modifier.size(buttonSize)
@@ -79,7 +79,7 @@ fun ToolBar() {
                 IconButton(
                         onClick = {
                                 context.audioFeedback(SoundEffect.Click)
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                 context.transformTo(KeyboardForm.EmojiBoard)
                         },
                         modifier = Modifier.size(buttonSize)
@@ -95,7 +95,7 @@ fun ToolBar() {
                         modifier = Modifier
                                 .clickable(interactionSource = interactionSource, indication = null) {
                                         context.audioFeedback(SoundEffect.Click)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         context.toggleInputMethodMode()
                                 }
                                 .width(inputMethodModeSwitchWidth)
@@ -107,7 +107,7 @@ fun ToolBar() {
                 IconButton(
                         onClick = {
                                 context.audioFeedback(SoundEffect.Click)
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                 context.transformTo(KeyboardForm.EditingPanel)
                         },
                         modifier = Modifier.size(buttonSize)
@@ -123,7 +123,7 @@ fun ToolBar() {
                         modifier = Modifier
                                 .clickable(interactionSource = interactionSource, indication = null) {
                                         context.audioFeedback(SoundEffect.Click)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         context.toggleCharacterScriptVariant()
                                 }
                                 .width(buttonSize)
@@ -135,7 +135,7 @@ fun ToolBar() {
                 IconButton(
                         onClick = {
                                 context.audioFeedback(SoundEffect.Click)
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                 context.dismissKeyboard()
                         },
                         modifier = Modifier.size(buttonSize)

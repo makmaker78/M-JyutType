@@ -50,7 +50,7 @@ fun NineKeyReturnKey(modifier: Modifier) {
                                         onPress = {
                                                 isPressing = true
                                                 context.audioFeedback(SoundEffect.Return)
-                                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.CONFIRM)
                                                 context.performReturn()
                                                 try {
                                                         tryAwaitRelease()

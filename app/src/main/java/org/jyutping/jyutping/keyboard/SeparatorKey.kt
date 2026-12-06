@@ -46,6 +46,9 @@ fun SeparatorKey(modifier: Modifier) {
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val keyboardInterface by context.keyboardInterface.collectAsState()
+        val wideKeys = LocalWideKeyStyle.current
+        val horizontalPadding = if (wideKeys) 2.dp else keyboardInterface.keyHorizontalPadding
+        val verticalPadding = if (wideKeys) 4.dp else keyboardInterface.keyVerticalPadding
         val isDarkMode by context.isDarkMode.collectAsState()
         val textColor: Color = if (isDarkMode) Color.White else Color.Black
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
@@ -61,7 +64,7 @@ fun SeparatorKey(modifier: Modifier) {
                                         onPress = {
                                                 isPressing = true
                                                 context.audioFeedback(SoundEffect.Input)
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_TAP)
                                                 context.handle(VirtualInputKey.apostrophe)
                                                 try {
                                                         tryAwaitRelease()
@@ -76,7 +79,7 @@ fun SeparatorKey(modifier: Modifier) {
         ) {
                 Box(
                         modifier = modifier
-                                .padding(horizontal = keyboardInterface.keyHorizontalPadding, vertical = keyboardInterface.keyVerticalPadding)
+                                .padding(horizontal = horizontalPadding, vertical = verticalPadding)
                                 .onGloballyPositioned { layoutCoordinates ->
                                         val originalSize = layoutCoordinates.size
                                         val width = originalSize.width.div(density.density)
@@ -111,7 +114,7 @@ fun SeparatorKey(modifier: Modifier) {
                         Text(
                                 text = PresetString.APOSTROPHE,
                                 color = textColor,
-                                fontSize = 24.sp
+                                fontSize = if (wideKeys) 22.sp else 24.sp
                         )
                 }
                 if (shouldPreviewKey && isPressing) {

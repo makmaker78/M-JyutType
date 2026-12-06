@@ -118,7 +118,7 @@ fun EmojiBoard(height: Dp) {
                                                 .size(cellHeight)
                                                 .clickable {
                                                         context.audioFeedback(SoundEffect.Input)
-                                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                                        context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_TAP)
                                                         context.input(emoji.text)
                                                         context.updateEmojiFrequent(emoji)
                                                 },
@@ -141,7 +141,7 @@ fun EmojiBoard(height: Dp) {
                         IconButton(
                                 onClick = {
                                         context.audioFeedback(SoundEffect.Back)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         context.transformTo(KeyboardForm.Primary)
                                 },
                                 modifier = Modifier.weight(edgeIndicatorWeight)
@@ -158,7 +158,7 @@ fun EmojiBoard(height: Dp) {
                         IconButton(
                                 onClick = {
                                         context.audioFeedback(SoundEffect.Click)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         headerTitleId = R.string.emoji_board_header_frequently_used
                                         val targetIndex = categoryStartIndexMap[EmojiCategory.Frequent] ?: 0
                                         coroutineScope.launch {
@@ -176,7 +176,7 @@ fun EmojiBoard(height: Dp) {
                         IconButton(
                                 onClick = {
                                         context.audioFeedback(SoundEffect.Click)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         headerTitleId = R.string.emoji_board_header_smileys_and_people
                                         val targetIndex = categoryStartIndexMap[EmojiCategory.SmileysAndPeople] ?: 0
                                         coroutineScope.launch {
@@ -194,7 +194,7 @@ fun EmojiBoard(height: Dp) {
                         IconButton(
                                 onClick = {
                                         context.audioFeedback(SoundEffect.Click)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         headerTitleId = R.string.emoji_board_header_animals_and_nature
                                         val targetIndex = categoryStartIndexMap[EmojiCategory.AnimalsAndNature] ?: 0
                                         coroutineScope.launch {
@@ -212,7 +212,7 @@ fun EmojiBoard(height: Dp) {
                         IconButton(
                                 onClick = {
                                         context.audioFeedback(SoundEffect.Click)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         headerTitleId = R.string.emoji_board_header_food_and_drink
                                         val targetIndex = categoryStartIndexMap[EmojiCategory.FoodAndDrink] ?: 0
                                         coroutineScope.launch {
@@ -230,7 +230,7 @@ fun EmojiBoard(height: Dp) {
                         IconButton(
                                 onClick = {
                                         context.audioFeedback(SoundEffect.Click)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         headerTitleId = R.string.emoji_board_header_activity
                                         val targetIndex = categoryStartIndexMap[EmojiCategory.Activity] ?: 0
                                         coroutineScope.launch {
@@ -248,7 +248,7 @@ fun EmojiBoard(height: Dp) {
                         IconButton(
                                 onClick = {
                                         context.audioFeedback(SoundEffect.Click)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         headerTitleId = R.string.emoji_board_header_travel_and_places
                                         val targetIndex = categoryStartIndexMap[EmojiCategory.TravelAndPlaces] ?: 0
                                         coroutineScope.launch {
@@ -266,7 +266,7 @@ fun EmojiBoard(height: Dp) {
                         IconButton(
                                 onClick = {
                                         context.audioFeedback(SoundEffect.Click)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         headerTitleId = R.string.emoji_board_header_objects
                                         val targetIndex = categoryStartIndexMap[EmojiCategory.Objects] ?: 0
                                         coroutineScope.launch {
@@ -284,7 +284,7 @@ fun EmojiBoard(height: Dp) {
                         IconButton(
                                 onClick = {
                                         context.audioFeedback(SoundEffect.Click)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         headerTitleId = R.string.emoji_board_header_symbols
                                         val targetIndex = categoryStartIndexMap[EmojiCategory.Symbols] ?: 0
                                         coroutineScope.launch {
@@ -302,7 +302,7 @@ fun EmojiBoard(height: Dp) {
                         IconButton(
                                 onClick = {
                                         context.audioFeedback(SoundEffect.Click)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         headerTitleId = R.string.emoji_board_header_flags
                                         val targetIndex = categoryStartIndexMap[EmojiCategory.Flags] ?: 0
                                         coroutineScope.launch {
@@ -320,7 +320,7 @@ fun EmojiBoard(height: Dp) {
                         IconButton(
                                 onClick = {
                                         context.audioFeedback(SoundEffect.Delete)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         context.backspace()
                                 },
                                 modifier = Modifier.weight(edgeIndicatorWeight)

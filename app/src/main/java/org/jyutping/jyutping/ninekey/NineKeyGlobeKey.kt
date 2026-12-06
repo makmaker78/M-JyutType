@@ -48,13 +48,13 @@ fun NineKeyGlobeKey(modifier: Modifier) {
                                 detectTapGestures(
                                         onLongPress = {
                                                 context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.LONG_PRESS)
                                                 (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.showInputMethodPicker()
                                         },
                                         onPress = {
                                                 isPressing = true
                                                 context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_PRESS)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_PRESS)
                                                 tryAwaitRelease()
                                                 isPressing = false
                                         },

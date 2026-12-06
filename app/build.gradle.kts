@@ -19,7 +19,9 @@ android {
                 minSdk = 33
                 targetSdk = 37
                 versionCode = 74
-                versionName = "0.68.0"
+                // 定制版：仅提升 versionName 与原版仓库区分；versionCode 保持不变，
+                // 因 DatabasePreparer 用它作数据库文件名，改动会触发全库重建与增量词库重放。
+                versionName = "0.68.1-makmaker78"
                 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
                 vectorDrawables.useSupportLibrary = true
         }

@@ -99,7 +99,7 @@ fun DetailInspectingScreen(height: Dp) {
                                 icon = Icons.Rounded.ArrowUpward
                         ) {
                                 context.audioFeedback(SoundEffect.Back)
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                 context.transformTo(KeyboardForm.Primary)
                         }
                         Spacer(modifier = Modifier.weight(1f))
@@ -115,7 +115,7 @@ fun DetailInspectingScreen(height: Dp) {
                                 iconSize = 20.dp
                         ) {
                                 context.audioFeedback(SoundEffect.Click)
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                         }
                         Spacer(modifier = Modifier.width(4.dp))
                 }

@@ -49,7 +49,7 @@ fun EditingPanelSpaceKey(modifier: Modifier) {
                                         onPress = {
                                                 isPressing = true
                                                 context.audioFeedback(SoundEffect.Space)
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_PRESS)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_PRESS)
                                                 tryAwaitRelease()
                                                 isPressing = false
                                         },
@@ -62,11 +62,11 @@ fun EditingPanelSpaceKey(modifier: Modifier) {
                                 detectDragGesturesAfterLongPress(
                                         onDragStart = {
                                                 context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.LONG_PRESS)
                                                 isDragging = true
                                         },
                                         onDragEnd = {
-                                                view.performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
                                                 isDragging = false
                                         },
                                         onDragCancel = {
@@ -77,11 +77,11 @@ fun EditingPanelSpaceKey(modifier: Modifier) {
                                                 val moveX = dragAmount.x
                                                 if (moveX < -10f) {
                                                         context.audioFeedback(SoundEffect.Click)
-                                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                                         context.moveBackward()
                                                 } else if (moveX > 10f) {
                                                         context.audioFeedback(SoundEffect.Click)
-                                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                                         context.moveForward()
                                                 }
                                         }

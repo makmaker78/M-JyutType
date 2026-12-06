@@ -34,6 +34,9 @@ fun SpaceKey(modifier: Modifier) {
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val keyboardInterface by context.keyboardInterface.collectAsState()
+        val wideKeys = LocalWideKeyStyle.current
+        val horizontalPadding = if (wideKeys) 2.dp else keyboardInterface.keyHorizontalPadding
+        val verticalPadding = if (wideKeys) 4.dp else keyboardInterface.keyVerticalPadding
         val isDarkMode by context.isDarkMode.collectAsState()
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
         val keyForm by context.spaceKeyForm.collectAsState()
@@ -48,7 +51,7 @@ fun SpaceKey(modifier: Modifier) {
                                         onPress = {
                                                 isPressing = true
                                                 context.audioFeedback(SoundEffect.Space)
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_PRESS)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_PRESS)
                                                 tryAwaitRelease()
                                                 isPressing = false
                                         },
@@ -61,11 +64,11 @@ fun SpaceKey(modifier: Modifier) {
                                 detectDragGesturesAfterLongPress(
                                         onDragStart = {
                                                 context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.LONG_PRESS)
                                                 isDragging = true
                                         },
                                         onDragEnd = {
-                                                view.performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
                                                 isDragging = false
                                         },
                                         onDragCancel = {
@@ -76,17 +79,17 @@ fun SpaceKey(modifier: Modifier) {
                                                 val moveX = dragAmount.x
                                                 if (moveX < -10f) {
                                                         context.audioFeedback(SoundEffect.Click)
-                                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                                         context.moveBackward()
                                                 } else if (moveX > 10f) {
                                                         context.audioFeedback(SoundEffect.Click)
-                                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                                         context.moveForward()
                                                 }
                                         }
                                 )
                         }
-                        .padding(horizontal = keyboardInterface.keyHorizontalPadding, vertical = keyboardInterface.keyVerticalPadding)
+                        .padding(horizontal = horizontalPadding, vertical = verticalPadding)
                         .border(
                                 width = 1.dp,
                                 color = ToolBox.keyBorderColor(isDarkMode, isHighContrastPreferred),

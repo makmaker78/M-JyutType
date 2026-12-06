@@ -30,6 +30,14 @@ object UserSettingsKey {
         const val CangjieVariant: String = "cangjie_variant"
         const val Emoji: String = "emoji"
         const val EnglishSuggestions = "english_suggestions"
+        const val NineKeyDefaultMigration: String = "nine_key_default_migration_v2"
         const val InputMemory: String = "input_memory"
         const val EmojiFrequent: String = "emoji_frequent"
+        const val AutoLexiconUpdate: String = "auto_lexicon_update"
+        const val WifiOnlyLexiconUpdate: String = "wifi_only_lexicon_update"
+        const val LexiconPackAppliedHash: String = "lexicon_pack_applied_hash"
+        const val LexiconPackLastCheck: String = "lexicon_pack_last_check"
+
+        /** 退格键左右滑动的灵敏度。1=灵敏 2=标准 3=迟钝，决定滑动阈值的整体缩放。 */
+        const val BackspaceSwipeSensitivity: String = "backspace_swipe_sensitivity"
 }

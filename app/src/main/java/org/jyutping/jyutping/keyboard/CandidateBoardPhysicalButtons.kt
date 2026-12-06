@@ -52,7 +52,7 @@ fun CandidateBoardPhysicalButtons() {
                         iconSize = 20.dp
                 ) {
                         context.audioFeedback(SoundEffect.Click)
-                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                         // Toggle between collapsed and expanded states
                         if (isExpanded) {
                                 context.transformTo(KeyboardForm.Primary)
@@ -63,7 +63,7 @@ fun CandidateBoardPhysicalButtons() {
                 IconButton(
                         onClick = {
                                 context.audioFeedback(SoundEffect.Click)
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                 context.toggleInputMethodMode()
                         },
                         modifier = Modifier
@@ -90,7 +90,7 @@ fun CandidateBoardPhysicalButtons() {
                         icon = ImageVector.vectorResource(id = R.drawable.icon_keyboard)
                 ) {
                         context.audioFeedback(SoundEffect.Click)
-                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                         context.showSoftKeyboard()
                 }
         }

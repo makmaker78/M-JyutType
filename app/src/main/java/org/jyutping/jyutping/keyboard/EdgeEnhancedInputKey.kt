@@ -72,6 +72,9 @@ fun EdgeEnhancedInputKey(
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val keyboardInterface by context.keyboardInterface.collectAsState()
+        val wideKeys = LocalWideKeyStyle.current
+        val horizontalPadding = if (wideKeys) 2.dp else keyboardInterface.keyHorizontalPadding
+        val verticalPadding = if (wideKeys) 4.dp else keyboardInterface.keyVerticalPadding
         val isDarkMode by context.isDarkMode.collectAsState()
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
         val showLowercaseKeys by context.showLowercaseKeys.collectAsState()
@@ -112,7 +115,7 @@ fun EdgeEnhancedInputKey(
                                         pullDistance = 0F
                                         holdTickCount = 0
                                         context.audioFeedback(SoundEffect.Input)
-                                        view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_TAP)
                                         try {
                                                 while (true) {
                                                         val event = awaitPointerEvent()
@@ -192,7 +195,7 @@ fun EdgeEnhancedInputKey(
         ) {
                 Box(
                         modifier = modifier
-                                .padding(horizontal = keyboardInterface.keyHorizontalPadding, vertical = keyboardInterface.keyVerticalPadding)
+                                .padding(horizontal = horizontalPadding, vertical = verticalPadding)
                                 .onGloballyPositioned { layoutCoordinates ->
                                         val originalSize = layoutCoordinates.size
                                         val width = originalSize.width.div(density.density)
@@ -244,7 +247,7 @@ fun EdgeEnhancedInputKey(
                         Text(
                                 text = keyModel.primary.text.textCased(displayTextCase),
                                 color = if (isDarkMode) Color.White else Color.Black,
-                                fontSize = if (keyModel.primary.isTextSingular) 24.sp else 17.sp
+                                fontSize = if (keyModel.primary.isTextSingular) (if (wideKeys) 22.sp else 24.sp) else 17.sp
                         )
                 }
                 if (shouldPreviewKey && isTouching) {

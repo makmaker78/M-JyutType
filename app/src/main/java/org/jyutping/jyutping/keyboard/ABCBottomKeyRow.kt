@@ -16,7 +16,7 @@ import org.jyutping.jyutping.models.KeySide
 import org.jyutping.jyutping.models.KeyboardForm
 
 @Composable
-fun ABCBottomKeyRow(transform: KeyboardForm, height: Dp) {
+fun ABCBottomKeyRow(transform: KeyboardForm, height: Dp, showNewLineKey: Boolean = false) {
         val context = LocalContext.current as JyutpingInputMethodService
         val inputKeyStyle by context.inputKeyStyle.collectAsState()
         val needsInputModeSwitchKey by context.needsInputModeSwitchKey.collectAsState()
@@ -37,12 +37,17 @@ fun ABCBottomKeyRow(transform: KeyboardForm, height: Dp) {
                 3 -> 4f
                 else -> 4f
         }
+        // 新增换行键后重新分配底排权重：总量保持原来的 10f + 可选键数，
+        // 左右两侧各让出 0.25f、空格让出 1f，其余按键与字母行完全不受影响。
+        val newlineKeyWeight: Float = if (enabledBottomKeyCount == 3) 1.25f else 1.5f
+        val adjustedEdgeWeight: Float = if (showNewLineKey) edgeBottomKeyWeight - 0.25f else edgeBottomKeyWeight
+        val adjustedSpaceWeight: Float = if (showNewLineKey) spaceKeyWeight - 1f else spaceKeyWeight
         Row(
                 modifier = Modifier
                         .height(height)
                         .fillMaxWidth()
         ) {
-                TransformKey(destination = transform, modifier = Modifier.weight(edgeBottomKeyWeight))
+                TransformKey(destination = transform, modifier = Modifier.weight(adjustedEdgeWeight))
                 if (needsLeftKey) {
                         EnhancedBottomInputKey(
                                 side = KeySide.Left,
@@ -61,7 +66,7 @@ fun ABCBottomKeyRow(transform: KeyboardForm, height: Dp) {
                 if (needsInputModeSwitchKey) {
                         GlobeKey(modifier = Modifier.weight(1f))
                 }
-                SpaceKey(modifier = Modifier.weight(spaceKeyWeight))
+                SpaceKey(modifier = Modifier.weight(adjustedSpaceWeight))
                 if (needsRightKey) {
                         EnhancedBottomInputKey(
                                 side = KeySide.Right,
@@ -77,6 +82,9 @@ fun ABCBottomKeyRow(transform: KeyboardForm, height: Dp) {
                                 modifier = Modifier.weight(1f)
                         )
                 }
-                ReturnKey(modifier = Modifier.weight(edgeBottomKeyWeight))
+                if (showNewLineKey) {
+                        NewLineKey(modifier = Modifier.weight(newlineKeyWeight))
+                }
+                ReturnKey(modifier = Modifier.weight(adjustedEdgeWeight))
         }
 }

@@ -41,6 +41,9 @@ fun ShiftKey(modifier: Modifier) {
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val keyboardInterface by context.keyboardInterface.collectAsState()
+        val wideKeys = LocalWideKeyStyle.current
+        val horizontalPadding = if (wideKeys) 2.dp else keyboardInterface.keyHorizontalPadding
+        val verticalPadding = if (wideKeys) 4.dp else keyboardInterface.keyVerticalPadding
         val isDarkMode by context.isDarkMode.collectAsState()
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
         val keyboardCase by context.keyboardCase.collectAsState()
@@ -72,7 +75,7 @@ fun ShiftKey(modifier: Modifier) {
                                         onPress = {
                                                 isPressing = true
                                                 context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_TAP)
                                                 tryAwaitRelease()
                                                 isPressing = false
                                         },
@@ -92,7 +95,7 @@ fun ShiftKey(modifier: Modifier) {
                                         }
                                 )
                         }
-                        .padding(horizontal = keyboardInterface.keyHorizontalPadding, vertical = keyboardInterface.keyVerticalPadding)
+                        .padding(horizontal = horizontalPadding, vertical = verticalPadding)
                         .border(
                                 width = 1.dp,
                                 color = ToolBox.keyBorderColor(isDarkMode, isHighContrastPreferred),

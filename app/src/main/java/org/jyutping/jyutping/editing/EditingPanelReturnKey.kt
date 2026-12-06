@@ -49,7 +49,7 @@ fun EditingPanelReturnKey(modifier: Modifier) {
                 modifier = modifier
                         .clickable(interactionSource = interactionSource, indication = null) {
                                 context.audioFeedback(SoundEffect.Return)
-                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                context.hapticFeedback(view, HapticFeedbackConstants.CONFIRM)
                                 context.performReturn()
                         }
                         .fillMaxSize()

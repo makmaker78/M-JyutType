@@ -43,7 +43,7 @@ fun EditingPanelMoveDownwardKey(modifier: Modifier) {
                 modifier = modifier
                         .clickable(interactionSource = interactionSource, indication = null) {
                                 context.audioFeedback(SoundEffect.Click)
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_TAP)
                                 context.moveDownward()
                         }
                         .fillMaxSize()

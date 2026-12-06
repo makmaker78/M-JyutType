@@ -18,18 +18,9 @@
     <string name="guide_abbreviated_input_heading">Quick Input with Initials</string>
     <string name="guide_abbreviated_input_row1">Type faster by entering only syllable initials (e.g., “nh” → “你好”).</string>
     <string name="guide_abbreviated_input_row2">Combine abbreviated and full input for flexibility (e.g., “nhou” / “neih” → “你好”).</string>
-    <string name="guide_pinyin_reverse_lookup_heading">Lookup Jyutping with Mandarin Pinyin</string>
-    <string name="guide_pinyin_reverse_lookup_body">Start with “r”, then enter Pinyin. For example, “rlin” → “林”.</string>
-    <string name="guide_cangjie_reverse_lookup_heading">Lookup Jyutping with Cangjie or Quick (Sucheng)</string>
-    <string name="guide_cangjie_reverse_lookup_body">Start with “v”, then enter Cangjie or Quick code. For example, “vdd” → “林”.</string>
-    <string name="guide_cangjie_reverse_lookup_note">You can choose Cangjie / Quick version in the keyboard settings page</string>
-    <string name="guide_stroke_reverse_lookup_heading">Lookup Jyutping with Stroke</string>
-    <string name="guide_stroke_reverse_lookup_body">Start with “x”, then enter Stroke code. For example, “xwsad” → “木”.</string>
     <string name="guide_stroke_reverse_lookup_examples">Stroke Code</string>
-    <string name="guide_structure_reverse_lookup_heading">Lookup Jyutping with character components</string>
-    <string name="guide_structure_reverse_lookup_body">Start with “q”, then enter the Jyutping of the components. For example, “qmukmuk” → “林”.</string>
     <string name="guide_tones_input_heading">Tones Input</string>
-    <string name="guide_tones_input_body">v = 1, High Level (陰平)\nx = 2, Medium Rising (陰上)\nq = 3, Medium Level (陰去)\nvv = 4, Low Falling (陽平)\nxx = 5, Low Rising (陽上)\nqq = 6, Low Level (陽去)</string>
+    <string name="guide_tones_input_body">v = 1, High Level (陰平)&#10;x = 2, Medium Rising (陰上)&#10;q = 3, Medium Level (陰去)&#10;vv = 4, Low Falling (陽平)&#10;xx = 5, Low Rising (陽上)&#10;qq = 6, Low Level (陽去)</string>
     <string name="guide_tones_input_examples">Examples: sinq = sin3(線), sinqq = sin6(羨)</string>
     <string name="home_label_more_introductions">More Introductions</string>
     <string name="screen_title_introductions">Introductions</string>
@@ -104,9 +95,7 @@
     <string name="keyboard_settings_traditional_character_standard_option9_abp">Mainland China (Ancient Books Publishing)</string>
     <string name="keyboard_settings_traditional_character_standard_option3_inherited">Inherited</string>
     <string name="keyboard_settings_traditional_character_standard_footer">The Inherited option uses rare characters and may have limited compatibility. Use it with caution.</string>
-    <string name="keyboard_settings_stroke_layout_header">Stroke Reverse Lookup</string>
     <string name="keyboard_settings_stroke_layout_switch_title">Use 10 Key Stroke Keyboard</string>
-    <string name="keyboard_settings_cangjie_variant_header">Cangjie / Sucheng Reverse Lookup</string>
     <string name="keyboard_settings_cangjie_variant_cangjie5">Cangjie5 (倉頡五代)</string>
     <string name="keyboard_settings_cangjie_variant_cangjie3">Cangjie3 (倉頡三代)</string>
     <string name="keyboard_settings_cangjie_variant_quick5">Quick5 (速成五代)</string>
@@ -162,4 +151,41 @@
     <string name="input_memory_dismiss">OK</string>
     <string name="input_memory_export_success">Successfully exported from the input memory, entry count: %1$d.</string>
     <string name="input_memory_import_success">Successfully imported to the input memory, entry count: %1$d.</string>
+
+    <!-- Settings navigation (grouped layout) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_page_keyboard">Keyboard</string>
+    <string name="settings_page_keyboard_subtitle">Sound, layout, key height</string>
+    <string name="settings_page_typing">Typing</string>
+    <string name="settings_page_typing_subtitle">Input mode, hints, character set</string>
+    <string name="settings_page_candidates">Candidates &amp; Lexicon</string>
+    <string name="settings_page_candidates_subtitle">Suggestions, input memory</string>
+    <string name="settings_page_about">About</string>
+    <string name="settings_page_about_subtitle">Version and feedback</string>
+    <string name="settings_section_feedback">Feedback</string>
+    <string name="settings_section_layout">Layout</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_key_display">Key Display</string>
+    <string name="settings_section_input_mode">Input Mode</string>
+    <string name="settings_section_character_set">Character Set</string>
+    <string name="settings_section_suggestions">Suggestions</string>
+    <string name="settings_section_input_memory">Input Memory</string>
+    <string name="settings_section_backspace_swipe">Backspace Swipe</string>
+    <string name="keyboard_settings_backspace_swipe_sensitivity_title">Swipe Sensitivity</string>
+    <string name="keyboard_settings_backspace_swipe_sensitivity_subtitle">Sensitive means a shorter swipe triggers the action</string>
+    <string name="keyboard_settings_backspace_swipe_sensitive">Sensitive</string>
+    <string name="keyboard_settings_backspace_swipe_standard">Standard</string>
+    <string name="keyboard_settings_backspace_swipe_slow_response">Firm</string>
+    <string name="settings_section_lexicon_update">Online Lexicon</string>
+    <string name="keyboard_settings_auto_lexicon_update_title">Auto Update Lexicon</string>
+    <string name="keyboard_settings_wifi_only_lexicon_update_title">Wi-Fi Only</string>
+    <string name="keyboard_settings_check_lexicon_update_now">Check for Updates Now</string>
+    <string name="settings_section_general">General</string>
+    <string name="candidate_filter_title">Pronunciation</string>
+    <string name="candidate_filter_all">All</string>
+    <string name="candidate_filter_empty">No candidate for this reading</string>
+    <string name="about_modified_by">Modified by makmaker78</string>
+    <string name="about_changelog_heading">About this build</string>
+    <string name="about_changelog_body">A customized build based on yuetyam\'s open-source Jyutping IME (v0.68.0).&#10;&#10;• Lexicon expanded to 216,839 entries, with online hot-word updates&#10;• Backspace swipes: left to delete, right to undo, up to clear&#10;• Reading filter in the expanded candidate list (by first syllable, no tone numbers)&#10;• Dedicated newline key added to all main keyboards&#10;• Bigger keys on 26-key and triple-stroke layouts; silent and nine-key by default&#10;• Reverse lookup removed to cut size; footer credit: Modified by makmaker78&#10;&#10;Thanks to yuetyam for open-sourcing the original project.</string>
 </resources>

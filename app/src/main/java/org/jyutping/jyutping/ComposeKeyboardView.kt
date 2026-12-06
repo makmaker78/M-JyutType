@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.annotation.DeprecatedSinceApi
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,6 +29,7 @@ import org.jyutping.jyutping.keyboard.CantoneseSymbolicKeyboard
 import org.jyutping.jyutping.keyboard.CommentStyle
 import org.jyutping.jyutping.keyboard.DetailInspectingScreen
 import org.jyutping.jyutping.keyboard.LayoutPickerScreen
+import org.jyutping.jyutping.keyboard.LocalWideKeyStyle
 import org.jyutping.jyutping.keyboard.NumericKeyboard
 import org.jyutping.jyutping.keyboard.PhysicalKeyboardCandidateBar
 import org.jyutping.jyutping.keyboard.SettingsScreen
@@ -102,14 +104,23 @@ class ComposeKeyboardView(context: Context) : AbstractComposeView(context) {
                 val keyOffset by ctx.keyHeightOffset.collectAsState()
                 when (keyboardForm) {
                         KeyboardForm.Primary -> when (inputMethodMode) {
-                                InputMethodMode.ABC -> ABCKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
+                                // 26 键与三拼一行排 10 个键，单独放宽按键样式；九键、数字、符号键盘不在此作用域内
+                                InputMethodMode.ABC -> CompositionLocalProvider(LocalWideKeyStyle provides true) {
+                                        ABCKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
+                                }
                                 InputMethodMode.Cantonese -> when (compositionType) {
                                         CompositionType.Primary -> when (keyboardLayout) {
-                                                KeyboardLayout.Qwerty -> CantoneseKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
-                                                KeyboardLayout.TripleStroke -> TripleStrokeKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
+                                                KeyboardLayout.Qwerty -> CompositionLocalProvider(LocalWideKeyStyle provides true) {
+                                                        CantoneseKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
+                                                }
+                                                KeyboardLayout.TripleStroke -> CompositionLocalProvider(LocalWideKeyStyle provides true) {
+                                                        TripleStrokeKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
+                                                }
                                                 KeyboardLayout.NineKey -> NineKeyKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
                                         }
-                                        CompositionType.Pinyin -> CantoneseKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
+                                        CompositionType.Pinyin -> CompositionLocalProvider(LocalWideKeyStyle provides true) {
+                                                CantoneseKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
+                                        }
                                         CompositionType.Cangjie -> CangjieKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
                                         CompositionType.Stroke -> StrokeKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
                                 }

@@ -39,6 +39,9 @@ fun GlobeKey(modifier: Modifier) {
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val keyboardInterface by context.keyboardInterface.collectAsState()
+        val wideKeys = LocalWideKeyStyle.current
+        val horizontalPadding = if (wideKeys) 2.dp else keyboardInterface.keyHorizontalPadding
+        val verticalPadding = if (wideKeys) 4.dp else keyboardInterface.keyVerticalPadding
         val isDarkMode by context.isDarkMode.collectAsState()
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
         var isPressing by remember { mutableStateOf(false) }
@@ -49,13 +52,13 @@ fun GlobeKey(modifier: Modifier) {
                                 detectTapGestures(
                                         onLongPress = {
                                                 context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.LONG_PRESS)
                                                 (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.showInputMethodPicker()
                                         },
                                         onPress = {
                                                 isPressing = true
                                                 context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_PRESS)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_PRESS)
                                                 tryAwaitRelease()
                                                 isPressing = false
                                         },
@@ -71,7 +74,7 @@ fun GlobeKey(modifier: Modifier) {
                                         },
                                 )
                         }
-                        .padding(horizontal = keyboardInterface.keyHorizontalPadding, vertical = keyboardInterface.keyVerticalPadding)
+                        .padding(horizontal = horizontalPadding, vertical = verticalPadding)
                         .border(
                                 width = 1.dp,
                                 color = ToolBox.keyBorderColor(isDarkMode, isHighContrastPreferred),

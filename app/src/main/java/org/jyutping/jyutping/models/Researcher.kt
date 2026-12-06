@@ -18,6 +18,10 @@ object Researcher {
         /** Maximum number of syllables in one lexicon entry */
         const val MAX_CHAR_COUNT: Int = 9
 
+        /** 性能上限：单次查询与最终候选数量，避免大量同音词条拖慢打字 */
+        private const val MAX_CANDIDATES: Int = 120
+        private const val QUERY_LIMIT: Int = 200
+
         private suspend fun isActive(): Boolean = currentCoroutineContext().isActive
 
         suspend fun suggest(keys: List<VirtualInputKey>, segmentation: Segmentation): List<Lexicon> {
@@ -251,14 +255,14 @@ object Researcher {
         private suspend fun processSlices(keys: List<VirtualInputKey>, text: String, limit: Int? = null): List<Lexicon> {
                 val inputLength: Int = keys.size
                 if (inputLength <= 0) return emptyList()
-                val adjustedLimit: Int = if (limit == null) 300 else 100
+                val adjustedLimit: Int = if (limit == null) 150 else minOf(limit, 80)
                 return (inputLength downTo 1).flatMap { number ->
                         if (isActive().negative) return@flatMap emptyList<Lexicon>()
                         if (number > MAX_CHAR_COUNT) return@flatMap emptyList<Lexicon>()
                         anchorsMatch(keys = keys.take(number), limit = adjustedLimit)
                                 .map { modify(item = it, keys = keys, text = text, inputLength = inputLength) }
                                 .sorted()
-                                .take(50)
+                                .take(30)
                 }
                         .distinct()
                         .sorted()
@@ -293,7 +297,7 @@ object Researcher {
                         if (queried.any { it.inputCount == inputLength }) return@run false
                         segmentation.any { it.schemeLength == inputLength }.negative
                 }
-                val prefixesLimit: Int = if (limit == null) 500 else 200
+                val prefixesLimit: Int = if (limit == null) QUERY_LIMIT else minOf(limit, QUERY_LIMIT)
                 val prefixMatched: List<Lexicon> = if (shouldMatchPrefixes.negative) emptyList() else segmentation.flatMap { scheme ->
                         if (isActive().negative) return@flatMap emptyList<Lexicon>()
                         val leadingCharCount: Int = scheme.size
@@ -327,7 +331,7 @@ object Researcher {
                         if (isActive().negative || (number > MAX_CHAR_COUNT)) return@flatMap emptyList<Lexicon>()
                         val leadingKeys: List<VirtualInputKey> = keys.take(number)
                         val leadingText: String = leadingKeys.joinToString(separator = PresetString.EMPTY) { it.text }
-                        anchorsMatch(keys = leadingKeys, input = leadingText, limit = 300)
+                        anchorsMatch(keys = leadingKeys, input = leadingText, limit = 150)
                 }.mapNotNull { item ->
                         val tail: List<VirtualInputKey> = keys.drop(item.inputCount - 1)
                         if (tail.size > 6) return@mapNotNull null
@@ -351,7 +355,7 @@ object Researcher {
                         val secondary = fullInput.sorted().take(10)
                         val tertiary = notIdealQueried.take(10)
                         val quaternary = notIdealQueried.sortedBy { it.number }.take(10)
-                        (primary + secondary + tertiary + quaternary + fullInput + notIdealQueried).distinct()
+                        (primary + secondary + tertiary + quaternary + fullInput + notIdealQueried).distinct().take(MAX_CANDIDATES)
                 }
                 val firstInputCount: Int = fetched.firstOrNull()?.inputCount
                         ?: return processSlices(keys = keys, text = text, limit = limit)
@@ -397,7 +401,7 @@ object Researcher {
                 val charCount: Long = keys.size.toLong()
                 if (charCount > MAX_CHAR_COUNT) return emptyList()
                 val anchorsCode: Long = keys.anchorNormalized.conjoinedCode
-                val limitValue: Long = limit?.toLong() ?: 100L
+                val limitValue: Long = limit?.toLong() ?: 80L
                 val inputText: String = input ?: keys.joinToString(separator = PresetString.EMPTY) { it.text }
                 val items: MutableList<Lexicon> = mutableListOf()
                 val command: String = "SELECT rowid, word, romanization FROM lexicon_core WHERE anchors = $anchorsCode AND char_count = $charCount ORDER BY rowid LIMIT $limitValue;"
@@ -416,7 +420,8 @@ object Researcher {
         fun spellMatch(keys: List<VirtualInputKey>, complexity: Long, input: String? = null, mark: String? = null, limit: Int? = null): List<Lexicon> {
                 val spell: Long = keys.conjoinedCode
                 val complexityValue: Long = complexity
-                val limitValue: Long = limit?.toLong() ?: -1L
+                // 原先为 -1（不限行数），词库扩充后单拼音可拉回数百条，是打字卡顿的主因
+                val limitValue: Long = limit?.toLong() ?: QUERY_LIMIT.toLong()
                 val inputText: String = input ?: keys.joinToString(separator = PresetString.EMPTY) { it.text }
                 val items: MutableList<Lexicon> = mutableListOf()
                 val command: String = "SELECT rowid, word, romanization FROM lexicon_core WHERE spell = $spell AND complexity = $complexityValue ORDER BY rowid LIMIT $limitValue;"

@@ -12,6 +12,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputConnection
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
@@ -35,8 +36,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jyutping.jyutping.cangjie.Cangjie
-import org.jyutping.jyutping.cangjie.CangjieVariant
 import org.jyutping.jyutping.emoji.Emoji
 import org.jyutping.jyutping.emoji.EmojiCategory
 import org.jyutping.jyutping.extensions.convertedS2T
@@ -52,12 +51,13 @@ import org.jyutping.jyutping.keyboard.CommentStyle
 import org.jyutping.jyutping.keyboard.ExtraBottomPadding
 import org.jyutping.jyutping.keyboard.ReturnKeyForm
 import org.jyutping.jyutping.keyboard.SpaceKeyForm
+import org.jyutping.jyutping.lexicon.IncrementalLexiconStore
+import org.jyutping.jyutping.lexicon.IncrementalLexiconUpdater
 import org.jyutping.jyutping.memory.InputMemoryHelper
 import org.jyutping.jyutping.memory.nineKeySearch
 import org.jyutping.jyutping.memory.suggest
 import org.jyutping.jyutping.models.BasicInputEvent
 import org.jyutping.jyutping.models.Candidate
-import org.jyutping.jyutping.models.CangjieConverter
 import org.jyutping.jyutping.models.CompositionType
 import org.jyutping.jyutping.models.Converter
 import org.jyutping.jyutping.models.InputKeyStyle
@@ -71,17 +71,15 @@ import org.jyutping.jyutping.models.KeypadCombo
 import org.jyutping.jyutping.models.Lexicon
 import org.jyutping.jyutping.models.NineKeyResearcher
 import org.jyutping.jyutping.models.NineKeySegmenter
-import org.jyutping.jyutping.models.PinyinNineKeySegmenter
-import org.jyutping.jyutping.models.PinyinResearcher
-import org.jyutping.jyutping.models.PinyinSegmenter
 import org.jyutping.jyutping.models.PreferredInputMode
 import org.jyutping.jyutping.models.Researcher
 import org.jyutping.jyutping.models.RomanizationForm
 import org.jyutping.jyutping.models.Segmenter
 import org.jyutping.jyutping.models.Simplifier
-import org.jyutping.jyutping.models.Structure
 import org.jyutping.jyutping.models.VirtualInputKey
 import org.jyutping.jyutping.models.basicEvents
+import org.jyutping.jyutping.models.dropInputUnits
+import org.jyutping.jyutping.models.keypadComboExpansions
 import org.jyutping.jyutping.models.keypadCombos
 import org.jyutping.jyutping.models.previewMark
 import org.jyutping.jyutping.models.previewMarkNormalized
@@ -92,10 +90,9 @@ import org.jyutping.jyutping.presets.AltPresetColor
 import org.jyutping.jyutping.presets.PresetColor
 import org.jyutping.jyutping.presets.PresetConstant
 import org.jyutping.jyutping.presets.PresetString
-import org.jyutping.jyutping.stroke.Stroke
-import org.jyutping.jyutping.stroke.StrokeLayout
-import org.jyutping.jyutping.stroke.StrokeVirtualKey
 import org.jyutping.jyutping.utilities.DatabasePreparer
+import org.jyutping.jyutping.utilities.InputHistoryStack
+import org.jyutping.jyutping.utilities.JyutpingSyllableTool
 import kotlin.math.roundToInt
 import kotlin.properties.Delegates
 import kotlin.time.Duration.Companion.milliseconds
@@ -124,8 +121,12 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 super.onCreate()
                 savedStateRegistryController.performRestore(null)
                 lifecycleScope.launch(Dispatchers.IO) {
-                        DatabasePreparer.prepare(applicationContext)
+                        val isFreshDatabase: Boolean = DatabasePreparer.prepare(applicationContext)
                         memoryHelper.ensureReady()
+                        if (isFreshDatabase) {
+                                IncrementalLexiconStore.replay(applicationContext)
+                        }
+                        IncrementalLexiconUpdater.run(applicationContext, force = false)
                 }
                 val manufacturer = Build.MANUFACTURER.lowercase()
                 val brand = Build.BRAND.lowercase()
@@ -171,8 +172,33 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 }
                 return ComposeKeyboardView(this)
         }
+        // 撤回栈：保存每一次 commitText 提交的文本长度，单位与 deleteSurroundingText 一致（UTF-16 码元）。
+        private val committedLengthStack: ArrayDeque<Int> = ArrayDeque()
+
+        /**
+         * 上屏内容历史栈：保存「提交了什么」和「删掉了什么」的文字本身。
+         *
+         * 与 [committedLengthStack] 并存而不是替换：前者服务旧的「撤回上一次提交」，
+         * 后者服务退格键左右滑动 —— 左滑删除要能右滑恢复，必须拿到被删文字的内容。
+         */
+        private val inputHistory: InputHistoryStack = InputHistoryStack()
+
+
+        /**
+         * 统一提交入口：项目中所有 commitText 都经由这里，保证每次提交都记录长度与内容。
+         */
+        private fun commitTextAndRecord(text: CharSequence) {
+                currentInputConnection.commitText(text, 1)
+                committedLengthStack.addLast(text.length)
+                inputHistory.recordCommit(text)
+        }
+
         override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
                 super.onStartInput(attribute, restarting)
+                clearSyllableFilter()
+                committedLengthStack.clear()
+                // 换了输入框，之前那个框里删掉的文字已经不可能原位恢复，历史必须归零
+                inputHistory.clear()
                 inputClientMonitorJob?.cancel()
                 isPhysicalKeyboardActive.value = hasHardwareKeyboard()
                 val isNightMode: Boolean = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -209,7 +235,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 }
                 if (isBuffering.value) {
                         val text = joinedBufferTexts()
-                        currentInputConnection.commitText(text, 1)
+                        commitTextAndRecord(text)
                         clearBuffer()
                 }
                 if (candidates.value.isNotEmpty()) {
@@ -339,7 +365,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         fun toggleInputMethodMode() {
                 if (inputMethodMode.value.isCantonese && isBuffering.value) {
                         val text = joinedBufferTexts()
-                        currentInputConnection.commitText(text, 1)
+                        commitTextAndRecord(text)
                         clearBuffer()
                 }
                 val newMode: InputMethodMode = if (inputMethodMode.value.isABC) InputMethodMode.Cantonese else InputMethodMode.ABC
@@ -370,7 +396,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 if (isBuffering.value) {
                         if (destination.isBufferable.negative) {
                                 val text = joinedBufferTexts()
-                                currentInputConnection.commitText(text, 1)
+                                commitTextAndRecord(text)
                                 clearBuffer()
                         }
                 }
@@ -453,27 +479,40 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
 
         val isAudioFeedbackOn: MutableStateFlow<Boolean> by lazy {
-                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.AudioFeedback, 101)
-                val isOn: Boolean = (savedValue == 101)
+                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.AudioFeedback, 102)
+                val isOn: Boolean = (savedValue == 103)
                 MutableStateFlow(isOn)
         }
         fun updateAudioFeedback(isOn: Boolean) {
                 isAudioFeedbackOn.value = isOn
-                val value: Int = if (isOn) 101 else 102
+                val value: Int = if (isOn) 103 else 102
                 sharedPreferences.edit {
                         putInt(UserSettingsKey.AudioFeedback, value)
                 }
         }
         val isHapticFeedbackOn: MutableStateFlow<Boolean> by lazy {
-                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.HapticFeedback, 101)
-                val isOn: Boolean = (savedValue == 101)
+                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.HapticFeedback, 102)
+                val isOn: Boolean = (savedValue == 103)
                 MutableStateFlow(isOn)
         }
         fun updateHapticFeedback(isOn: Boolean) {
                 isHapticFeedbackOn.value = isOn
-                val value: Int = if (isOn) 101 else 102
+                val value: Int = if (isOn) 103 else 102
                 sharedPreferences.edit {
                         putInt(UserSettingsKey.HapticFeedback, value)
+                }
+        }
+
+        /** 退格键左右滑动灵敏度：1=灵敏 2=标准 3=迟钝。手势读取它缩放阈值。 */
+        val backspaceSwipeSensitivity: MutableStateFlow<Int> by lazy {
+                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.BackspaceSwipeSensitivity, 2)
+                MutableStateFlow(savedValue.coerceIn(1, 3))
+        }
+        fun updateBackspaceSwipeSensitivity(value: Int) {
+                val normalized: Int = value.coerceIn(1, 3)
+                backspaceSwipeSensitivity.value = normalized
+                sharedPreferences.edit {
+                        putInt(UserSettingsKey.BackspaceSwipeSensitivity, normalized)
                 }
         }
         val preferredInputMode: MutableStateFlow<PreferredInputMode> by lazy {
@@ -488,9 +527,17 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 }
         }
         val keyboardLayout: MutableStateFlow<KeyboardLayout> by lazy {
-                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.KeyboardLayout, KeyboardLayout.Qwerty.identifier)
-                val layout = KeyboardLayout.layoutOf(savedValue)
-                MutableStateFlow(layout)
+                val migrated = sharedPreferences.getBoolean(UserSettingsKey.NineKeyDefaultMigration, false)
+                val savedValue: Int = if (migrated) {
+                        sharedPreferences.getInt(UserSettingsKey.KeyboardLayout, KeyboardLayout.NineKey.identifier)
+                } else {
+                        sharedPreferences.edit {
+                                putBoolean(UserSettingsKey.NineKeyDefaultMigration, true)
+                                putInt(UserSettingsKey.KeyboardLayout, KeyboardLayout.NineKey.identifier)
+                        }
+                        KeyboardLayout.NineKey.identifier
+                }
+                MutableStateFlow(KeyboardLayout.layoutOf(savedValue))
         }
         fun updateKeyboardLayout(layout: KeyboardLayout) {
                 keyboardLayout.value = layout
@@ -510,20 +557,6 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 val value: Int = if (isOn) NumericLayout.Dedicated.identifier else NumericLayout.Default.identifier
                 sharedPreferences.edit {
                         putInt(UserSettingsKey.NumericLayout, value)
-                }
-        }
-
-        /** Use the 9-key (T9) layout for Stroke reverse lookup instead of the QWERTY layout */
-        val useDedicatedStrokeLayout: MutableStateFlow<Boolean> by lazy {
-                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.StrokeLayout, StrokeLayout.Default.identifier)
-                val isUsing: Boolean = (savedValue == StrokeLayout.Dedicated.identifier)
-                MutableStateFlow(isUsing)
-        }
-        fun updateDedicatedStrokeLayoutUsage(isOn: Boolean) {
-                useDedicatedStrokeLayout.value = isOn
-                val value: Int = if (isOn) StrokeLayout.Dedicated.identifier else StrokeLayout.Default.identifier
-                sharedPreferences.edit {
-                        putInt(UserSettingsKey.StrokeLayout, value)
                 }
         }
 
@@ -655,37 +688,26 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         putInt(UserSettingsKey.CommentStyle, style.identifier)
                 }
         }
-        val cangjieVariant: MutableStateFlow<CangjieVariant> by lazy {
-                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.CangjieVariant, CangjieVariant.Cangjie5.identifier)
-                val variant: CangjieVariant = CangjieVariant.variantOf(savedValue)
-                MutableStateFlow(variant)
-        }
-        fun updateCangjieVariant(variant: CangjieVariant) {
-                cangjieVariant.value = variant
-                sharedPreferences.edit {
-                        putInt(UserSettingsKey.CangjieVariant, variant.identifier)
-                }
-        }
         val isEmojiSuggestionsOn: MutableStateFlow<Boolean> by lazy {
-                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.Emoji, 1)
-                val isOn: Boolean = (savedValue == 1)
+                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.Emoji, 2)
+                val isOn: Boolean = (savedValue == 3)
                 MutableStateFlow(isOn)
         }
         fun updateEmojiSuggestionsState(isOn: Boolean) {
                 isEmojiSuggestionsOn.value = isOn
-                val value2save: Int = if (isOn) 1 else 2
+                val value2save: Int = if (isOn) 3 else 2
                 sharedPreferences.edit {
                         putInt(UserSettingsKey.Emoji, value2save)
                 }
         }
         val isEnglishSuggestionsOn: MutableStateFlow<Boolean> by lazy {
-                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.EnglishSuggestions, 1)
-                val isOn: Boolean = (savedValue == 1)
+                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.EnglishSuggestions, 2)
+                val isOn: Boolean = (savedValue == 3)
                 MutableStateFlow(isOn)
         }
         fun updateEnglishSuggestionsState(isOn: Boolean) {
                 isEnglishSuggestionsOn.value = isOn
-                val value2save: Int = if (isOn) 1 else 2
+                val value2save: Int = if (isOn) 3 else 2
                 sharedPreferences.edit {
                         putInt(UserSettingsKey.EnglishSuggestions, value2save)
                 }
@@ -700,6 +722,39 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 val value2save: Int = if (isOn) 1 else 2
                 sharedPreferences.edit {
                         putInt(UserSettingsKey.InputMemory, value2save)
+                }
+        }
+
+        /** 自动更新词库。默认开启；关闭后启动时不再联网检查。 */
+        val isAutoLexiconUpdateOn: MutableStateFlow<Boolean> by lazy {
+                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.AutoLexiconUpdate, 1)
+                MutableStateFlow(savedValue == 1)
+        }
+        fun updateAutoLexiconUpdateState(isOn: Boolean) {
+                isAutoLexiconUpdateOn.value = isOn
+                val value2save: Int = if (isOn) 1 else 2
+                sharedPreferences.edit {
+                        putInt(UserSettingsKey.AutoLexiconUpdate, value2save)
+                }
+        }
+
+        /** 仅 Wi-Fi 下载词包。默认开启，避免消耗移动流量。 */
+        val isWifiOnlyLexiconUpdateOn: MutableStateFlow<Boolean> by lazy {
+                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.WifiOnlyLexiconUpdate, 1)
+                MutableStateFlow(savedValue == 1)
+        }
+        fun updateWifiOnlyLexiconUpdateState(isOn: Boolean) {
+                isWifiOnlyLexiconUpdateOn.value = isOn
+                val value2save: Int = if (isOn) 1 else 2
+                sharedPreferences.edit {
+                        putInt(UserSettingsKey.WifiOnlyLexiconUpdate, value2save)
+                }
+        }
+
+        /** 立即检查一次词库更新（设置页手动触发）。 */
+        fun checkLexiconUpdateNow() {
+                lifecycleScope.launch(Dispatchers.IO) {
+                        IncrementalLexiconUpdater.run(applicationContext, force = true)
                 }
         }
 
@@ -775,12 +830,66 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         val candidateState: MutableStateFlow<Long> by lazy {
                 Elephant.connectDatabase(applicationContext)
                 Segmenter.prepare()
-                PinyinSegmenter.prepare()
                 NineKeySegmenter.prepare()
-                PinyinNineKeySegmenter.prepare()
                 MutableStateFlow(1L)
         }
         val candidates: MutableStateFlow<List<Candidate>> by lazy { MutableStateFlow(emptyList()) }
+
+        //region 候選讀音篩選（只作用於「更多」展開頁的顯示層）
+        /**
+         * 目前選中的讀音（帶聲調音節，例如 "hou2"）。null 表示不篩選、顯示全部。
+         *
+         * 這裡刻意不動 [candidates]、[pulses]、預編輯文字與历史栈：
+         * 篩選只是展開頁的「顯示過濾」，選詞仍由上屏流程按 [Candidate] 物件處理，
+         * 所以既定選詞、上屏、撤回、退格手勢、九鍵 sidebar 篩選都不受影響；
+         * 用戶已輸入的編碼也不會被清空。
+         */
+        val syllableFilter: MutableStateFlow<String?> by lazy { MutableStateFlow(null) }
+
+        /** 當前候選中出現過的讀音（帶聲調），按引擎原始順序去重，供左側篩選欄展示。 */
+        val candidateSyllables: MutableStateFlow<List<String>> by lazy { MutableStateFlow(emptyList()) }
+
+        /**
+         * 依目前 [candidates] 重新計算可篩選讀音，並校正失效的篩選值。
+         * 由候選寫入後統一呼叫；篩選值若已不在新候選中，自動回到「全部」。
+         *
+         * 時序（對標微信/搜狗組詞篩選）：只取每個候選的**第一個音節**去聲調、去重。
+         * 雙字/多字詞候選的首音節對應「當前正在輸入的第一個字」，後續音節屬於後面的字，
+         * 不能在選定第一個字之前提前列出。選定第一個字後，引擎用剩餘編碼重新生成候選，
+         * 此方法被再次呼叫，首音節自然變成下一個字，讀音列表隨之更新。
+         *
+         * 去聲調：`gei2` → `gei`；同讀音不同聲調合併為一項。
+         */
+        private fun refreshCandidateSyllables() {
+                val syllables: List<String> = candidates.value.asSequence()
+                        .filter { it.isCantonese }
+                        .map { candidate -> JyutpingSyllableTool.firstWithoutTone(candidate.lexicon.romanization) }
+                        .filter { it.isNotEmpty() }
+                        .distinct()
+                        .toList()
+                candidateSyllables.value = syllables
+                val current: String? = syllableFilter.value
+                if (current != null && syllables.contains(current).not()) {
+                        syllableFilter.value = null
+                }
+        }
+
+        /**
+         * 點擊左側讀音：同一個讀音再點一次即取消（回到全部）。
+         * 只更新顯示層狀態，不重算候選、不改輸入編碼。
+         */
+        fun toggleSyllableFilter(syllable: String?) {
+                syllableFilter.value = if (syllable != null && syllableFilter.value == syllable) null else syllable
+                candidateState.value += 1L
+        }
+
+        /** 清空讀音篩選（換輸入框或重新輸入時呼叫）。 */
+        fun clearSyllableFilter() {
+                syllableFilter.value = null
+                candidateSyllables.value = emptyList()
+        }
+        //endregion
+
         private var suggestionJob: Job? = null
         private var inputLengthSequence: List<Int> = emptyList()
         private var pulses: List<InputPulse> by Delegates.observable(emptyList()) { _, _, newValue ->
@@ -812,126 +921,8 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 candidates.value = emptyList()
                                 candidateState.value += 1L
                         }
-                        is InputPulse.Basic -> if (firstPulse.isReverseLookupTrigger) {
-                                when (firstPulse.event.key) {
-                                        VirtualInputKey.letterR -> if (keyboardLayout.value.isNineKey) {
-                                                nineKeyPinyinReverseLookup(newValue, sessionState)
-                                        } else {
-                                                suggestionJob = CoroutineScope(Dispatchers.Default).launch {
-                                                        val allKeys = newValue.basicEvents.map { it.key }
-                                                        val textMarksDeferred = async { if (isEnglishSuggestionsOn.value) Elephant.searchPlainTexts(allKeys) else emptyList() }
-                                                        val textMarks = textMarksDeferred.await()
-                                                        val keys = allKeys.drop(1)
-                                                        val segmentation = PinyinSegmenter.segment(keys)
-                                                        val queriedDeferred = async { PinyinResearcher.reverseLookup(keys, segmentation) }
-                                                        val queried = queriedDeferred.await()
-                                                        val suggestions = Converter.transformed(lexicons = (textMarks + queried), commentForm = RomanizationForm.Full, charset = characterStandard.value, sessionState = sessionState)
-                                                        val bufferText = joinedBufferTexts()
-                                                        val tailMark: String = if (keys.isEmpty()) PresetString.EMPTY else run {
-                                                                val firstLexicon = queried.firstOrNull()
-                                                                if (firstLexicon != null && firstLexicon.inputCount == keys.size) return@run firstLexicon.mark
-                                                                val bestScheme = segmentation.firstOrNull()
-                                                                val leadingLength: Int = bestScheme?.schemeLength ?: 0
-                                                                val leadingText: String = bestScheme?.previewMark ?: PresetString.EMPTY
-                                                                when (leadingLength) {
-                                                                        0 -> bufferText.drop(1)
-                                                                        keys.size -> leadingText
-                                                                        else -> (leadingText + PresetString.SPACE + bufferText.drop(leadingLength + 1))
-                                                                }
-                                                        }
-                                                        val mark: String = if (keys.isEmpty()) bufferText.take(1) else (bufferText.take(1) + PresetString.SPACE + tailMark)
-                                                        withContext(Dispatchers.Main) {
-                                                                updateCompositionType(CompositionType.Pinyin)
-                                                                currentInputConnection.setComposingText(mark, 1)
-                                                                candidates.value = suggestions
-                                                                updateInputSessionStates()
-                                                        }
-                                                }
-                                        }
-                                        VirtualInputKey.letterV -> suggestionJob = CoroutineScope(Dispatchers.Default).launch {
-                                                val allKeys = newValue.basicEvents.map { it.key }
-                                                val textMarksDeferred = async { if (isEnglishSuggestionsOn.value) Elephant.searchPlainTexts(allKeys) else emptyList() }
-                                                val textMarks = textMarksDeferred.await()
-                                                val keys = allKeys.drop(1)
-                                                val cangjieRadicals = keys.mapNotNull { CangjieConverter.cangjieOf(it) }
-                                                val isValidSequence: Boolean = cangjieRadicals.isNotEmpty() && (cangjieRadicals.size == keys.size)
-                                                val mark: String = if (isValidSequence) cangjieRadicals.joinToString(separator = PresetString.EMPTY) else joinedBufferTexts()
-                                                val queried: List<Lexicon> = if (isValidSequence.negative) emptyList() else run {
-                                                        val queriedDeferred = async { Cangjie.reverseLookup(keys, cangjieVariant.value) }
-                                                        queriedDeferred.await()
-                                                }
-                                                val suggestions = Converter.transformed(lexicons = (textMarks + queried), commentForm = RomanizationForm.Full, charset = characterStandard.value, sessionState = sessionState)
-                                                withContext(Dispatchers.Main) {
-                                                        updateCompositionType(CompositionType.Cangjie)
-                                                        currentInputConnection.setComposingText(mark, 1)
-                                                        candidates.value = suggestions
-                                                        updateInputSessionStates()
-                                                }
-                                        }
-                                        VirtualInputKey.letterX -> suggestionJob = CoroutineScope(Dispatchers.Default).launch {
-                                                val allKeys = newValue.basicEvents.map { it.key }
-                                                val textMarksDeferred = async { if (isEnglishSuggestionsOn.value) Elephant.searchPlainTexts(allKeys) else emptyList() }
-                                                val textMarks = textMarksDeferred.await()
-                                                val keys = allKeys.drop(1)
-                                                val isValidSequence: Boolean = keys.isNotEmpty() && StrokeVirtualKey.isValidStrokes(keys)
-                                                val mark: String = if (isValidSequence) StrokeVirtualKey.displayStrokesOf(keys) else joinedBufferTexts()
-                                                val queried: List<Lexicon> = if (isValidSequence.negative) emptyList() else run {
-                                                        val queriedDeferred = async { Stroke.reverseLookup(keys) }
-                                                        queriedDeferred.await()
-                                                }
-                                                val suggestions = Converter.transformed(lexicons = (textMarks + queried), commentForm = RomanizationForm.Full, charset = characterStandard.value, sessionState = sessionState)
-                                                withContext(Dispatchers.Main) {
-                                                        if (useDedicatedStrokeLayout.value && keyboardForm.value.isDedicatedStroke.negative) {
-                                                                transformTo(KeyboardForm.DedicatedStroke)
-                                                        } else {
-                                                                updateCompositionType(CompositionType.Stroke)
-                                                        }
-                                                        currentInputConnection.setComposingText(mark, 1)
-                                                        candidates.value = suggestions
-                                                        updateInputSessionStates()
-                                                }
-                                        }
-                                        VirtualInputKey.letterQ -> if (keyboardLayout.value.isNineKey) {
-                                                nineKeyStructureReverseLookup(newValue, sessionState)
-                                        } else {
-                                                suggestionJob = CoroutineScope(Dispatchers.Default).launch {
-                                                        val allKeys = newValue.basicEvents.map { it.key }
-                                                        val textMarksDeferred = async { if (isEnglishSuggestionsOn.value) Elephant.searchPlainTexts(allKeys) else emptyList() }
-                                                        val textMarks = textMarksDeferred.await()
-                                                        val keys = allKeys.drop(1)
-                                                        val segmentation = Segmenter.segment(keys)
-                                                        val queried: List<Lexicon> = if (keys.isEmpty()) emptyList() else run {
-                                                                val queriedDeferred = async { Structure.reverseLookup(keys, segmentation) }
-                                                                queriedDeferred.await()
-                                                        }
-                                                        val suggestions = Converter.transformed(lexicons = (textMarks + queried), commentForm = RomanizationForm.Full, charset = characterStandard.value, sessionState = sessionState)
-                                                        val bufferText = joinedBufferTexts()
-                                                        val tailMark: String = if (keys.isEmpty()) PresetString.EMPTY else run {
-                                                                val isPeculiar = newValue.basicEvents.any { it.isCapitalized } || keys.any { it.isSyllableLetter.negative }
-                                                                if (isPeculiar) return@run bufferText.drop(1).toneConverted().markFormatted()
-                                                                val bestScheme = segmentation.firstOrNull()
-                                                                val leadingLength: Int = bestScheme?.schemeLength ?: 0
-                                                                val leadingMark: String = bestScheme?.previewMark ?: PresetString.EMPTY
-                                                                when (leadingLength) {
-                                                                        0 -> bufferText.drop(1)
-                                                                        keys.size -> leadingMark
-                                                                        else -> (leadingMark + PresetString.SPACE + bufferText.drop(leadingLength + 1))
-                                                                }
-                                                        }
-                                                        val mark: String = if (keys.isEmpty()) bufferText.take(1) else (bufferText.take(1) + PresetString.SPACE + tailMark)
-                                                        withContext(Dispatchers.Main) {
-                                                                currentInputConnection.setComposingText(mark, 1)
-                                                                candidates.value = suggestions
-                                                                updateInputSessionStates()
-                                                        }
-                                                }
-                                        }
-                                        else -> {}
-                                }
-                        } else {
-                                suggest(newValue, sessionState)
-                        }
-                        is InputPulse.Combined -> nineKeySuggest(newValue, sessionState)
+                        is InputPulse.Basic -> suggest(newValue, sessionState)
+                        is InputPulse.Combined, is InputPulse.Ambiguous -> nineKeySuggest(newValue, sessionState)
                 }
         }
         private fun suggest(newValue: List<InputPulse>, sessionState: Long) {
@@ -974,92 +965,47 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         }
                         withContext(Dispatchers.Main) {
                                 currentInputConnection.setComposingText(mark, 1)
-                                candidates.value = suggestions
+                                candidates.value = suggestions.take(120)
+                                refreshCandidateSyllables()
                                 updateInputSessionStates()
                         }
                 }
         }
         private fun nineKeySuggest(newValue: List<InputPulse>, sessionState: Long) {
                 suggestionJob = CoroutineScope(Dispatchers.Default).launch {
-                        val combos = newValue.keypadCombos
-                        val segmentation = NineKeySegmenter.segment(combos)
-                        val memoryDeferred = async { if (isInputMemoryOn.value) memoryHelper.nineKeySearch(combos = combos, segmentation = segmentation) else emptyList() }
-                        val textMarksDeferred = async { if (isEnglishSuggestionsOn.value) Elephant.queryPlainTexts(combos) else emptyList() }
-                        val symbolsDeferred = async { if (isEmojiSuggestionsOn.value) Elephant.nineKeySearchSymbols(combos = combos, segmentation = segmentation) else emptyList() }
-                        val queriedDeferred = async { NineKeyResearcher.suggest(combos = combos, segmentation = segmentation) }
-                        val memory = memoryDeferred.await()
-                        val textMarks = textMarksDeferred.await()
-                        val symbols = symbolsDeferred.await()
-                        val queried = queriedDeferred.await()
-                        val suggestions = Converter.dispatch(
-                                memory = memory,
-                                defined = emptyList(),
-                                texts = textMarks,
-                                symbols = symbols,
-                                queried = queried,
-                                commentForm = RomanizationForm.Full,
-                                charset = characterStandard.value,
-                                sessionState = sessionState
-                        )
+                        val expansions: List<List<KeypadCombo>> = newValue.keypadComboExpansions
+                        val collected: MutableList<Candidate> = mutableListOf()
+                        for (combos in expansions) {
+                                if (isActive.negative) break
+                                val segmentation = NineKeySegmenter.segment(combos)
+                                val memoryDeferred = async { if (isInputMemoryOn.value) memoryHelper.nineKeySearch(combos = combos, segmentation = segmentation) else emptyList() }
+                                val textMarksDeferred = async { if (isEnglishSuggestionsOn.value) Elephant.queryPlainTexts(combos) else emptyList() }
+                                val symbolsDeferred = async { if (isEmojiSuggestionsOn.value) Elephant.nineKeySearchSymbols(combos = combos, segmentation = segmentation) else emptyList() }
+                                val queriedDeferred = async { NineKeyResearcher.suggest(combos = combos, segmentation = segmentation) }
+                                collected += Converter.dispatch(
+                                        memory = memoryDeferred.await(),
+                                        defined = emptyList(),
+                                        texts = textMarksDeferred.await(),
+                                        symbols = symbolsDeferred.await(),
+                                        queried = queriedDeferred.await(),
+                                        commentForm = RomanizationForm.Full,
+                                        charset = characterStandard.value,
+                                        sessionState = sessionState
+                                )
+                        }
+                        val suggestions = collected.distinct().take(120)
                         val mark: String = run {
                                 val firstCandidate = suggestions.firstOrNull()
-                                if (firstCandidate?.lexicon?.inputCount == combos.size) {
+                                if (firstCandidate?.lexicon?.inputCount == (expansions.firstOrNull()?.size ?: 0)) {
                                         firstCandidate.lexicon.mark
                                 } else {
-                                        combos.joinToString(separator = PresetString.EMPTY) { it.letters.first() }
+                                        expansions.firstOrNull()?.joinToString(separator = PresetString.EMPTY) { it.letters.first() } ?: PresetString.EMPTY
                                 }
                         }
                         withContext(Dispatchers.Main) {
                                 currentInputConnection.setComposingText(mark, 1)
                                 nineKeyCachedCandidates = suggestions
                                 updateSidebarEntries(shouldRefresh = true)
-                                updateInputSessionStates()
-                        }
-                }
-        }
-        private fun nineKeyPinyinReverseLookup(newValue: List<InputPulse>, sessionState: Long) {
-                suggestionJob = CoroutineScope(Dispatchers.Default).launch {
-                        val keys = newValue.drop(1).keypadCombos
-                        if (keys.isEmpty()) {
-                                withContext(Dispatchers.Main) {
-                                        currentInputConnection.setComposingText(VirtualInputKey.letterR.text, 1)
-                                        candidates.value = emptyList()
-                                        updateInputSessionStates()
-                                }
-                        } else {
-                                val segmentation = PinyinNineKeySegmenter.segment(keys)
-                                val queriedDeferred = async { PinyinResearcher.nineKeyReverseLookup(keys, segmentation) }
-                                val queried = queriedDeferred.await()
-                                val suggestions = Converter.transformed(lexicons = queried, commentForm = RomanizationForm.Full, charset = characterStandard.value, sessionState = sessionState)
-                                val tailMark: String = run {
-                                        val firstCandidate = suggestions.firstOrNull()
-                                        if (firstCandidate?.lexicon?.inputCount == keys.size) {
-                                                firstCandidate.lexicon.mark
-                                        } else {
-                                                keys.joinToString(separator = PresetString.EMPTY) { it.letters.first() }
-                                        }
-                                }
-                                val mark: String = VirtualInputKey.letterR.text + PresetString.SPACE + tailMark
-                                withContext(Dispatchers.Main) {
-                                        currentInputConnection.setComposingText(mark, 1)
-                                        candidates.value = suggestions
-                                        updateInputSessionStates()
-                                }
-                        }
-                }
-        }
-        /** 拆字反查 using component syllables entered on the nine-key keypad. */
-        private fun nineKeyStructureReverseLookup(newValue: List<InputPulse>, sessionState: Long) {
-                suggestionJob = CoroutineScope(Dispatchers.Default).launch {
-                        val combos = newValue.drop(1).keypadCombos
-                        val segmentation = NineKeySegmenter.segment(combos)
-                        val queried = Structure.nineKeyReverseLookup(combos, segmentation)
-                        val suggestions = Converter.transformed(lexicons = queried, commentForm = RomanizationForm.Full, charset = characterStandard.value, sessionState = sessionState)
-                        val tailMark: String = suggestions.firstOrNull()?.lexicon?.mark ?: combos.joinToString(separator = PresetString.EMPTY) { it.letters.first() }
-                        val mark: String = if (combos.isEmpty()) VirtualInputKey.letterQ.text else (VirtualInputKey.letterQ.text + PresetString.SPACE + tailMark)
-                        withContext(Dispatchers.Main) {
-                                currentInputConnection.setComposingText(mark, 1)
-                                candidates.value = suggestions
                                 updateInputSessionStates()
                         }
                 }
@@ -1091,18 +1037,18 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 } else if (isBuffering.value) {
                         val keyText: String = if (keyboardCase.value.isLowercased) key.text else key.text.uppercase()
                         val text: String = joinedBufferTexts() + keyText
-                        currentInputConnection.commitText(text, 1)
+                        commitTextAndRecord(text)
                         clearBuffer()
                 } else {
                         val text: String = if (keyboardCase.value.isLowercased) key.text else key.text.uppercase()
-                        currentInputConnection.commitText(text, 1)
+                        commitTextAndRecord(text)
                 }
                 adjustKeyboardCase()
         }
         fun process(text: String) {
                 val shouldAppendEvents: Boolean = inputMethodMode.value.isCantonese && keyboardForm.value.isBufferable
                 if (shouldAppendEvents.negative) {
-                        currentInputConnection.commitText(text, 1)
+                        commitTextAndRecord(text)
                         adjustKeyboardCase()
                         return
                 }
@@ -1111,17 +1057,17 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 if (shouldAppendText.negative) {
                         if (isBuffering.value) {
                                 val bufferedText: String = joinedBufferTexts() + text
-                                currentInputConnection.commitText(bufferedText, 1)
+                                commitTextAndRecord(bufferedText)
                                 clearBuffer()
                         } else {
-                                currentInputConnection.commitText(text, 1)
+                                commitTextAndRecord(text)
                         }
                         adjustKeyboardCase()
                         return
                 }
                 val keys = text.lowercase().mapNotNull { VirtualInputKey.matchVirtualInputKey(it) }
                 if (keys.isEmpty()) {
-                        currentInputConnection.commitText(text, 1)
+                        commitTextAndRecord(text)
                         adjustKeyboardCase()
                         return
                 }
@@ -1141,11 +1087,14 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 adjustKeyboardCase()
         }
         fun input(text: String) {
-                currentInputConnection.commitText(text, 1)
+                commitTextAndRecord(text)
                 adjustKeyboardCase()
         }
         fun nineKeyHandle(combo: KeypadCombo) {
                 pulses = pulses + InputPulse.Combined(combo)
+        }
+        fun nineKeyHandleAmbiguous(sequences: List<List<KeypadCombo>>) {
+                pulses = pulses + InputPulse.Ambiguous(sequences)
         }
         fun nineKeyProcess(virtual: VirtualInputKey? = null) {
                 val virtual: VirtualInputKey = virtual ?: VirtualInputKey.letterR
@@ -1197,6 +1146,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 sidebarEntries.value = (selectedSidebarEntries + newEntries).toMutableList()
                         }
                 }
+                refreshCandidateSyllables()
         }
         private fun clearSidebarEntries() {
                 sidebarEntries.value = mutableListOf()
@@ -1205,26 +1155,14 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
 
         fun selectCandidate(candidate: Candidate? = null, index: Int = 0) {
                 val item: Candidate = candidate ?: candidates.value.getOrNull(index) ?: return
-                currentInputConnection.commitText(item.text, 1)
+                commitTextAndRecord(item.text)
                 if (item.isCantonese) {
                         selectedLexicons.add(item.lexicon)
                 } else {
                         selectedLexicons.clear()
                 }
                 when (keyboardLayout.value) {
-                        KeyboardLayout.Qwerty, KeyboardLayout.TripleStroke -> if (pulses.first().isReverseLookupTrigger) {
-                                var tail = pulses.drop(item.lexicon.inputCount + 1)
-                                while (tail.firstOrNull()?.isApostrophe ?: false) {
-                                        tail = tail.drop(1)
-                                }
-                                val tailLength = tail.size
-                                if (tailLength < 1) {
-                                        clearBuffer()
-                                } else {
-                                        inputLengthSequence = inputLengthSequence.take(1) + inputLengthSequence.takeLast(tailLength)
-                                        pulses = pulses.take(1) + pulses.takeLast(tailLength)
-                                }
-                        } else {
+                        KeyboardLayout.Qwerty, KeyboardLayout.TripleStroke -> {
                                 val inputLength: Int = item.lexicon.inputCount
                                 var tail = pulses.drop(inputLength)
                                 while (tail.firstOrNull()?.isApostrophe ?: false) {
@@ -1238,15 +1176,79 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                         pulses = pulses.takeLast(tailLength)
                                 }
                         }
-                        KeyboardLayout.NineKey -> if (pulses.first().isReverseLookupTrigger) {
-                                val tailLength: Int = (pulses.size - 1) - item.lexicon.inputCount
-                                pulses = if (tailLength < 1) emptyList() else (pulses.take(1) + pulses.takeLast(tailLength))
-                        } else {
-                                val tailLength: Int = pulses.size - item.lexicon.inputCount
-                                pulses = if (tailLength < 1) emptyList() else pulses.takeLast(tailLength)
-                        }
+                        KeyboardLayout.NineKey -> pulses = pulses.dropInputUnits(item.lexicon.inputCount)
+
                 }
         }
+        /**
+         * 撤回上一次提交的文字。
+         *
+         * 功能固有局限：
+         * 1. 如果用户移动光标之后再触发撤回，会错误删除光标前面别的文字；
+         * 2. 部分网页、特殊输入框的 InputConnection 支持不佳，有可能删不掉；
+         * 3. 不会自动同步用户手动按退格的操作，栈和实际文字有可能不一致。
+         *
+         * @return true 表示执行了撤回；false 表示栈为空，未做任何操作。
+         */
+        fun undoLastCommit(): Boolean {
+                if (committedLengthStack.isEmpty()) return false
+                val length = committedLengthStack.removeLast()
+                currentInputConnection.deleteSurroundingText(length, 0)
+                return true
+        }
+
+        /**
+         * 退格键「上滑到清空档并松手」执行的操作：**只删光标之前的内容**。
+         *
+         * 规则（2026-12-06 修正）：
+         * 1. 光标之后的文字原样保留，不使用全选删除，也不碰 afterCursor；
+         * 2. 删除用 deleteSurroundingText(n, 0)，删完光标停在原处 —— 也就是紧挨着保留下来的后半段文字，
+         *    视觉上就是「光标位置没动，前面的字没了」；
+         * 3. 预编辑中的拼音缓冲一并清掉（它不是已上屏文字）；
+         * 4. 被删掉的前半段整条记入历史栈，右滑单步撤销可以把它们写回光标处。
+         *
+         * 局限：部分网页/自定义输入框对超长文本读取有限制，极端长文本可能删不完。
+         */
+        fun clearInputField() {
+                clearBuffer()
+                currentInputConnection.setComposingText(PresetString.EMPTY, 1)
+                currentInputConnection.finishComposingText()
+                val clearingText: String = collectTextBeforeCursor()
+                if (clearingText.isNotEmpty()) {
+                        inputHistory.recordDeletion(clearingText)
+                }
+                // 只删光标之前：光标之后的文字与光标相对位置都保持不变
+                deleteTextBeforeCursor()
+                committedLengthStack.clear()
+        }
+
+        /**
+         * 读取光标之前的全部文字，供清屏记录历史。
+         *
+         * 采用「逐步放大读取长度」而不是一次读 10 万字符：多数输入框对单次读取长度有限制，
+         * 返回长度小于请求长度就说明已经读到开头。
+         */
+        private fun collectTextBeforeCursor(): String {
+                var requestedLength: Int = 1000
+                while (requestedLength <= 100_000) {
+                        val text: String = currentInputConnection.getTextBeforeCursor(requestedLength, 0)?.toString().orEmpty()
+                        if (text.length < requestedLength) return text
+                        requestedLength += 1000
+                }
+                return currentInputConnection.getTextBeforeCursor(100_000, 0)?.toString().orEmpty()
+        }
+
+        /** 分块删除光标之前的文字，避免部分输入框对超长 getTextBeforeCursor 的限制。 */
+        private fun deleteTextBeforeCursor() {
+                var remainingBudget: Int = 100_000
+                while (remainingBudget > 0) {
+                        val length: Int = currentInputConnection.getTextBeforeCursor(minOf(remainingBudget, 1000), 0)?.length ?: 0
+                        if (length <= 0) return
+                        currentInputConnection.deleteSurroundingText(length, 0)
+                        remainingBudget -= length
+                }
+        }
+
         fun backspace() {
                 if (isBuffering.value) {
                         when (keyboardLayout.value) {
@@ -1266,27 +1268,141 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 } else {
                         val hasSelectedText: Boolean = currentInputConnection.getSelectedText(0).isNullOrEmpty().negative
                         if (hasSelectedText) {
-                                currentInputConnection.commitText(PresetString.EMPTY, 1)
+                                recordSelectionBeforeDelete()
+                                commitTextAndRecord(PresetString.EMPTY)
                         } else {
+                                // 删除动作本身不变，仍然走 sendDownUpKeyEvents(KEYCODE_DEL)，
+                                // 只是在删之前顺手把「将被删掉的字」记进历史栈，
+                                // 这样单击删除也能被右滑撤销（之前单击删的字根本不在栈里，所以撤销时灵时不灵）
+                                recordCharacterBeforeDelete()
                                 sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
                         }
                 }
         }
+
+        /**
+         * 单击删除前记录光标前将被删掉的一个字符（代理对按整体记）。
+         *
+         * 只读不写，不改变删除路径；读不到内容（少数自定义输入框）就直接跳过，不影响删除。
+         */
+        private fun recordCharacterBeforeDelete() {
+                val connection: InputConnection = currentInputConnection ?: return
+                val beforeCursor: String = connection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+                if (beforeCursor.isEmpty()) return
+                val isSurrogatePair: Boolean = beforeCursor.length >= 2 &&
+                        beforeCursor.last().isLowSurrogate() &&
+                        beforeCursor[beforeCursor.length - 2].isHighSurrogate()
+                val deletedText: String = if (isSurrogatePair) beforeCursor.takeLast(2) else beforeCursor.takeLast(1)
+                inputHistory.recordDeletion(deletedText)
+        }
+
+        /** 单击删除有选区时，把整段被删掉的选中文字记进历史栈。 */
+        private fun recordSelectionBeforeDelete() {
+                val selected: String = currentInputConnection.getSelectedText(0)?.toString().orEmpty()
+                if (selected.isEmpty()) return
+                inputHistory.recordDeletion(selected)
+        }
+        /**
+         * 删除光标前的一个字符，并把被删掉的内容记进 [inputHistory]，供右滑撤销使用。
+         *
+         * 与 [backspace] 的分工：
+         * - [backspace] 是「单击删除键」的原有路径，用 sendDownUpKeyEvents 模拟物理删除键，
+         *   兼容性最好，但拿不到被删的是什么字，所以不记录、不可恢复；
+         * - 本方法专供滑动手势，用 getTextBeforeCursor + deleteSurroundingText 删除，
+         *   能读到被删文字；个别只认物理按键的输入框读不到内容时会退化为模拟按键。
+         *
+         * @return true 表示删掉了已上屏的文字；false 表示只是消掉了未上屏的拼音缓冲，
+         *         或者没有可删的内容。
+         */
+        fun deleteCommittedCharacter(): Boolean {
+                // 预编辑状态先按原有逻辑退拼音，不碰已上屏内容
+                if (isBuffering.value) {
+                        backspace()
+                        return false
+                }
+                val connection: InputConnection = currentInputConnection ?: return false
+                val selectedText: CharSequence? = connection.getSelectedText(0)
+                if (selectedText.isNullOrEmpty().not()) {
+                        val content: String = selectedText.toString()
+                        inputHistory.recordDeletion(content)
+                        connection.commitText(PresetString.EMPTY, 1)
+                        return true
+                }
+                val beforeCursor: String = connection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+                if (beforeCursor.isEmpty()) {
+                        // 读不到光标前的内容：退化为模拟删除键，删掉了但无法记录（不可撤销）
+                        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+                        return true
+                }
+                // 代理对（emoji、扩展区汉字）必须整体删除，否则会留下半个字符
+                val isSurrogatePair: Boolean = beforeCursor.length >= 2 &&
+                        beforeCursor.last().isLowSurrogate() &&
+                        beforeCursor[beforeCursor.length - 2].isHighSurrogate()
+                val deleteLength: Int = if (isSurrogatePair) 2 else 1
+                val deletedText: String = beforeCursor.takeLast(deleteLength)
+                inputHistory.recordDeletion(deletedText)
+                connection.deleteSurroundingText(deleteLength, 0)
+                return true
+        }
+
+        /**
+         * 单步撤销：把最近一次删掉的文字写回光标处。
+         *
+         * @return true 表示恢复了内容；false 表示没有可恢复的记录。
+         */
+        fun undoLastDeletion(): Boolean {
+                val record: InputHistoryStack.Record = inputHistory.undoLastDeletion() ?: return false
+                commitTextAndRecord(record.text)
+                return true
+        }
+
+        /**
+         * 恢复全部：把历史栈里所有被删掉的文字按原顺序写回光标处。
+         *
+         * 顺序说明：栈里是「新 → 旧」，在同一光标位置依次插入时后插入的会排在右边，
+         * 因此按「新 → 旧」插入正好还原成原文顺序。
+         *
+         * @return 恢复的记录条数，0 表示没有可恢复的内容。
+         */
+        fun restoreAllDeletions(): Int {
+                val deletions: List<String> = inputHistory.drainDeletions()
+                if (deletions.isEmpty()) return 0
+                deletions.forEach { commitTextAndRecord(it) }
+                return deletions.size
+        }
+
         fun forwardDelete() {
                 val hasSelectedText: Boolean = currentInputConnection.getSelectedText(0).isNullOrEmpty().negative
                 if (hasSelectedText) {
-                        currentInputConnection.commitText(PresetString.EMPTY, 1)
+                        commitTextAndRecord(PresetString.EMPTY)
                 } else {
                         sendDownUpKeyEvents(KeyEvent.KEYCODE_FORWARD_DEL)
                 }
         }
+        /**
+         * 主键盘新增的独立换行键：无条件插入一个换行符。
+         *
+         * 与 [performReturn] 不同，这里不看 IME action（搜索/发送/完成），
+         * 也不把拼音缓冲当成「确认候选」处理；缓冲中的内容会先原样上屏，再换行。
+         */
+        fun insertNewLine() {
+                if (isBuffering.value) {
+                        val text = joinedBufferTexts()
+                        if (text.isNotEmpty()) {
+                                commitTextAndRecord(text)
+                        }
+                        clearBuffer()
+                }
+                commitTextAndRecord("\n")
+        }
+
         fun performReturn() {
                 if (isBuffering.value) {
                         if (keyboardForm.value.isDedicatedStroke && candidates.value.isNotEmpty()) {
                                 candidates.value.firstOrNull()?.let { selectCandidate(it) }
                         } else {
                                 val text = joinedBufferTexts()
-                                currentInputConnection.commitText(text, 1)
+                                commitTextAndRecord(text)
                                 clearBuffer()
                         }
                         return
@@ -1327,11 +1443,11 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 candidates.value.firstOrNull()?.let { selectCandidate(it) }
                         } else {
                                 val text = joinedBufferTexts()
-                                currentInputConnection.commitText(text, 1)
+                                commitTextAndRecord(text)
                                 clearBuffer()
                         }
                 } else {
-                        currentInputConnection.commitText(PresetString.SPACE, 1)
+                        commitTextAndRecord(PresetString.SPACE)
                 }
         }
         fun dismissKeyboard() {
@@ -1500,7 +1616,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         when (inputMethodMode.value) {
                                 InputMethodMode.ABC -> {
                                         val text = unicodeChar.toChar().toString()
-                                        currentInputConnection.commitText(text, 1)
+                                        commitTextAndRecord(text)
                                 }
                                 InputMethodMode.Cantonese -> {
                                         val char = unicodeChar.toChar()
@@ -1510,7 +1626,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                                 handle(mapped)
                                         } else {
                                                 // For symbols and other characters, commit directly
-                                                currentInputConnection.commitText(char.toString(), 1)
+                                                commitTextAndRecord(char.toString())
                                         }
                                 }
                         }
@@ -1537,7 +1653,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
 
                         when (inputMethodMode.value) {
                                 InputMethodMode.ABC -> {
-                                        currentInputConnection.commitText(textToCommit, 1)
+                                        commitTextAndRecord(textToCommit)
                                 }
                                 InputMethodMode.Cantonese -> {
                                         // Feed into existing IME handler to maintain buffering/candidate logic
@@ -1567,7 +1683,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 if (clipboard.hasPrimaryClip()) {
                         clipboard.primaryClip?.getItemAt(0)?.text?.let {
                                 if (it.isNotEmpty()) {
-                                        currentInputConnection.commitText(it, 1)
+                                        commitTextAndRecord(it)
                                 }
                         }
                 }
@@ -1595,7 +1711,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
                         isClipboardEmpty.value = false
                 }
-                currentInputConnection.commitText(PresetString.EMPTY, 1)
+                commitTextAndRecord(PresetString.EMPTY)
         }
         fun clearAllText() {
                 val textLengthBeforeCursor = currentInputConnection.getTextBeforeCursor(1000, 0)?.length
@@ -1603,7 +1719,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         currentInputConnection.deleteSurroundingText(textLengthBeforeCursor, 0)
                 } else {
                         currentInputConnection.performContextMenuAction(android.R.id.selectAll)
-                        currentInputConnection.commitText(PresetString.EMPTY, 1)
+                        commitTextAndRecord(PresetString.EMPTY)
                 }
         }
         fun convertAllText() {
@@ -1614,7 +1730,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         val origin: String = it.toString()
                         val mutilated: String = Simplifier.convert(text = origin)
                         val converted: String = if (mutilated == origin) origin.convertedS2T() else mutilated
-                        currentInputConnection.commitText(converted, 1)
+                        commitTextAndRecord(converted)
                 }
         }
         fun moveBackward() {
@@ -1650,6 +1766,12 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         fun audioFeedback(effect: SoundEffect) {
                 if (isAudioFeedbackOn.value) {
                         audioManager.playSoundEffect(effect.soundId, -1f)
+                }
+        }
+        /** 按键震动统一入口，关闭开关后所有按键都不再震动。设置页的开关预览除外。 */
+        fun hapticFeedback(view: View, constant: Int) {
+                if (isHapticFeedbackOn.value) {
+                        view.performHapticFeedback(constant)
                 }
         }
         //endregion

@@ -58,7 +58,7 @@ fun SymbolKey(symbol: String, modifier: Modifier, position: Alignment.Horizontal
                                         onPress = {
                                                 isPressing = true
                                                 context.audioFeedback(SoundEffect.Input)
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_TAP)
                                                 context.input(symbol)
                                                 try {
                                                         tryAwaitRelease()

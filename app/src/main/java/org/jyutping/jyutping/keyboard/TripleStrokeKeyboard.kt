@@ -181,7 +181,8 @@ fun TripleStrokeKeyboard(keyHeight: Dp) {
                 }
                 CantoneseBottomKeyRow(
                         transform = if (useDedicatedNumberPad) KeyboardForm.DedicatedNumbers else KeyboardForm.Numeric,
-                        height = keyHeight
+                        height = keyHeight,
+                        showNewLineKey = true
                 )
         }
 }

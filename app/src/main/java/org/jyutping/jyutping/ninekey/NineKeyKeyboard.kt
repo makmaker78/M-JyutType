@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import org.jyutping.jyutping.JyutpingInputMethodService
 import org.jyutping.jyutping.keyboard.CandidateScrollBar
 import org.jyutping.jyutping.keyboard.CantoneseNumberRow
+import org.jyutping.jyutping.keyboard.NewLineKey
 import org.jyutping.jyutping.keyboard.ToolBar
 import org.jyutping.jyutping.models.KeyboardForm
 import org.jyutping.jyutping.models.KeypadCombo
@@ -83,7 +84,8 @@ fun NineKeyKeyboard(keyHeight: Dp) {
                                 )
                                 NineKeyNavigateKey(
                                         destination = if (useDedicatedNumberPad) KeyboardForm.DedicatedNumbers else KeyboardForm.Numeric,
-                                        modifier = Modifier.weight(0.25f)
+                                        modifier = Modifier.weight(0.25f),
+                                        longPressDestination = KeyboardForm.Symbolic
                                 )
                         }
                         Column(
@@ -125,11 +127,12 @@ fun NineKeyKeyboard(keyHeight: Dp) {
                                 modifier = Modifier.weight(0.182f)
                         ) {
                                 NineKeyBackspaceKey(modifier = Modifier.weight(0.25f))
-                                NineKeyNavigateKey(
-                                        destination = if (useDedicatedNumberPad) KeyboardForm.Numeric else KeyboardForm.Symbolic,
-                                        modifier = Modifier.weight(0.25f)
-                                )
-                                NineKeyReturnKey(modifier = Modifier.weight(0.5f))
+                                NineKeyResetKey(modifier = Modifier.weight(0.25f))
+                                // 原本「回车」独占两行（0.5f），拆成等高的两格：
+                                // 上格保留原回车（跟随 IME 动作），下格为固定换行键。
+                                // 四格各 0.25f，右侧功能列与左侧数字列、中间九宫格严格对齐。
+                                NineKeyReturnKey(modifier = Modifier.weight(0.25f))
+                                NewLineKey(modifier = Modifier.weight(0.25f), large = true)
                         }
                 }
         }

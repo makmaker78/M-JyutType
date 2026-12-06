@@ -47,6 +47,10 @@ fun LetterKey(virtual: VirtualInputKey, modifier: Modifier, position: Alignment.
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val keyboardInterface by context.keyboardInterface.collectAsState()
+        // 26 键 / 三拼：收窄内边距，让按键面更大、字符不贴边（热区仍是整个格位）
+        val wideKeys = LocalWideKeyStyle.current
+        val horizontalPadding = if (wideKeys) 2.dp else keyboardInterface.keyHorizontalPadding
+        val verticalPadding = if (wideKeys) 4.dp else keyboardInterface.keyVerticalPadding
         val isDarkMode by context.isDarkMode.collectAsState()
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
         val showLowercaseKeys by context.showLowercaseKeys.collectAsState()
@@ -64,7 +68,7 @@ fun LetterKey(virtual: VirtualInputKey, modifier: Modifier, position: Alignment.
                                         onPress = {
                                                 isPressing = true
                                                 context.audioFeedback(SoundEffect.Input)
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_TAP)
                                                 context.handle(virtual)
                                                 try {
                                                         tryAwaitRelease()
@@ -79,7 +83,7 @@ fun LetterKey(virtual: VirtualInputKey, modifier: Modifier, position: Alignment.
         ) {
                 Box(
                         modifier = modifier
-                                .padding(horizontal = keyboardInterface.keyHorizontalPadding, vertical = keyboardInterface.keyVerticalPadding)
+                                .padding(horizontal = horizontalPadding, vertical = verticalPadding)
                                 .onGloballyPositioned { layoutCoordinates ->
                                         val originalSize = layoutCoordinates.size
                                         val width = originalSize.width.div(density.density)
@@ -101,7 +105,7 @@ fun LetterKey(virtual: VirtualInputKey, modifier: Modifier, position: Alignment.
                         Text(
                                 text = virtual.text.textCased(displayTextCase),
                                 color = if (isDarkMode) Color.White else Color.Black,
-                                fontSize = 24.sp
+                                fontSize = if (wideKeys) 22.sp else 24.sp
                         )
                 }
                 if (shouldPreviewKey && isPressing) {

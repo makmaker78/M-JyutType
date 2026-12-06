@@ -102,12 +102,12 @@ fun PhysicalKeyboardCandidateBar(height: Dp) {
                                                 isDarkMode = isDarkMode,
                                                 onTap = {
                                                         context.audioFeedback(SoundEffect.Click)
-                                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                                         context.selectCandidate(index = index)
                                                 },
                                                 onLongPress = {
                                                         context.audioFeedback(SoundEffect.Click)
-                                                        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                        context.hapticFeedback(view, HapticFeedbackConstants.LONG_PRESS)
                                                         context.inspect(index = index)
                                                 },
                                                 numberLabel = when (index) {

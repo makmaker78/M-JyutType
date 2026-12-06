@@ -28,6 +28,10 @@ object Elephant {
         lateinit var sharedDatabase: SQLiteDatabase
                 private set
 
+        /** 数据库是否已完成初始化并可用。 */
+        val isReady: Boolean
+                get() = ::sharedDatabase.isInitialized
+
         fun connectDatabase(context: Context) {
                 if (!::sharedDatabase.isInitialized) {
                         sharedDatabase = InheritedDatabaseHelper(context, DatabasePreparer.DATABASE_NAME).readableDatabase

@@ -86,7 +86,7 @@ object NineKeyResearcher {
                 val charCount: Long = combos.size.toLong()
                 if (charCount > Researcher.MAX_CHAR_COUNT) return emptyList()
                 val anchorsCode: Long = combos.decimalCombinedCode
-                val limitValue: Long = limit?.toLong() ?: 100L
+                val limitValue: Long = limit?.toLong() ?: 80L
                 val items: MutableList<Lexicon> = mutableListOf()
                 val command: String = "SELECT rowid, word, romanization FROM lexicon_core WHERE anchors_9key = $anchorsCode AND char_count = $charCount ORDER BY rowid LIMIT $limitValue;"
                 Elephant.sharedDatabase.rawQuery(command, null).use { cursor ->
@@ -106,7 +106,7 @@ object NineKeyResearcher {
         fun spellMatch(combos: List<KeypadCombo>, complexity: Long, input: String? = null, mark: String? = null, limit: Int? = null): List<Lexicon> {
                 val code: Long = combos.decimalCombinedCode
                 val complexityValue: Long = complexity
-                val limitValue: Long = limit?.toLong() ?: -1L
+                val limitValue: Long = limit?.toLong() ?: 200L
                 val items: MutableList<Lexicon> = mutableListOf()
                 val command: String = "SELECT rowid, word, romanization FROM lexicon_core WHERE spell_9key = $code AND complexity = $complexityValue ORDER BY rowid LIMIT $limitValue;"
                 Elephant.sharedDatabase.rawQuery(command, null).use { cursor ->
@@ -126,7 +126,7 @@ object NineKeyResearcher {
         fun serialMatch(keys: List<VirtualInputKey>, complexity: Long, input: String? = null, mark: String? = null, limit: Int? = null): List<Lexicon> {
                 val spell: Long = keys.conjoinedCode
                 val complexityValue: Long = complexity
-                val limitValue: Long = limit?.toLong() ?: -1L
+                val limitValue: Long = limit?.toLong() ?: 200L
                 val items: MutableList<Lexicon> = mutableListOf()
                 val command: String = "SELECT rowid, word, romanization FROM lexicon_core WHERE spell = $spell AND complexity = $complexityValue ORDER BY rowid LIMIT $limitValue;"
                 Elephant.sharedDatabase.rawQuery(command, null).use { cursor ->

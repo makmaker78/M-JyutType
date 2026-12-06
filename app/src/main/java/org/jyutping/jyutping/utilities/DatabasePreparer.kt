@@ -14,16 +14,22 @@ object DatabasePreparer {
         private const val TMP_FILENAME: String = "appdb-v${BuildConfig.VERSION_CODE}-tmp.sqlite3"
         private const val FILENAME_PREFIX: String = "appdb-v"
 
+        /**
+         * 准备内置数据库。
+         * @return true 表示本次是全新复制（首次安装或 APK 版本升级），调用方需要重放增量词库。
+         */
         @Synchronized
         @WorkerThread
-        fun prepare(context: Context) {
+        fun prepare(context: Context): Boolean {
                 val target = context.getDatabasePath(DATABASE_NAME)
-                if (target.exists().not()) {
+                val isFresh: Boolean = target.exists().not()
+                if (isFresh) {
                         val temporary = context.getDatabasePath(TMP_FILENAME)
                         copyDatabase(context, temporary, target)
                         deleteOldDatabases(context)
                 }
-                 Elephant.connectDatabase(context)
+                Elephant.connectDatabase(context)
+                return isFresh
         }
         private fun copyDatabase(context: Context, temporary: File, target: File) {
                 target.parentFile?.mkdirs()

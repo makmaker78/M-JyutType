@@ -26,11 +26,11 @@ fun HiddenKey(hidden: HiddenVirtualKey, modifier: Modifier) {
                                 val virtualInputKey = hidden.virtualInputKey
                                 if (virtualInputKey == null) {
                                         context.audioFeedback(SoundEffect.Delete)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         context.backspace()
                                 } else {
                                         context.audioFeedback(SoundEffect.Input)
-                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         context.handle(virtualInputKey)
                                 }
                         }

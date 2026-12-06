@@ -92,7 +92,7 @@ fun SidebarPanel(unitHeight: Dp, modifier: Modifier) {
                                                         },
                                                         onTap = {
                                                                 context.audioFeedback(SoundEffect.Input)
-                                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                                                context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_TAP)
                                                                 if (isBuffering) {
                                                                         context.handleSidebarTap(index, entry)
                                                                 } else {

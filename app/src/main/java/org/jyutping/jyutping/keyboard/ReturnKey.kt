@@ -38,6 +38,9 @@ fun ReturnKey(modifier: Modifier) {
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val keyboardInterface by context.keyboardInterface.collectAsState()
+        val wideKeys = LocalWideKeyStyle.current
+        val horizontalPadding = if (wideKeys) 2.dp else keyboardInterface.keyHorizontalPadding
+        val verticalPadding = if (wideKeys) 4.dp else keyboardInterface.keyVerticalPadding
         val isDarkMode by context.isDarkMode.collectAsState()
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
         val keyText by context.returnKeyText.collectAsState()
@@ -51,7 +54,7 @@ fun ReturnKey(modifier: Modifier) {
                                         onPress = {
                                                 isPressing = true
                                                 context.audioFeedback(SoundEffect.Return)
-                                                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.CONFIRM)
                                                 context.performReturn()
                                                 try {
                                                         tryAwaitRelease()
@@ -61,7 +64,7 @@ fun ReturnKey(modifier: Modifier) {
                                         }
                                 )
                         }
-                        .padding(horizontal = keyboardInterface.keyHorizontalPadding, vertical = keyboardInterface.keyVerticalPadding)
+                        .padding(horizontal = horizontalPadding, vertical = verticalPadding)
                         .border(
                                 width = 1.dp,
                                 color = ToolBox.keyBorderColor(isDarkMode, isHighContrastPreferred),

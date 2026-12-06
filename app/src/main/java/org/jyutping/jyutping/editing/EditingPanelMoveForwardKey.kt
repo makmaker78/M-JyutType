@@ -54,20 +54,20 @@ fun EditingPanelMoveForwardKey(modifier: Modifier) {
                                 detectTapGestures(
                                         onLongPress = {
                                                 context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.LONG_PRESS)
                                                 isLongPressing = true
                                                 longPressJob = longPressCoroutineScope.launch {
                                                         while (isActive && isLongPressing) {
                                                                 delay(100L.milliseconds) // 0.1s
                                                                 context.audioFeedback(SoundEffect.Click)
-                                                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                                                 context.moveForward()
                                                         }
                                                 }
                                         },
                                         onPress = {
                                                 context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_PRESS)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.KEYBOARD_PRESS)
                                                 longPressJob?.cancel()
                                                 isLongPressing = false
                                                 isPressing = true

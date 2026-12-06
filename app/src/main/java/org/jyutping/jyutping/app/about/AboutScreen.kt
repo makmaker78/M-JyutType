@@ -109,6 +109,32 @@ fun AboutScreen() {
                                 EmailFeedbackButton()
                         }
                 }
+                item {
+                        // 定制版改动简介：只放一条简述，不改原版任何关于链接与版权声明。
+                        ChangeLogCard()
+                }
+        }
+}
+
+@Composable
+private fun ChangeLogCard() {
+        Column(
+                modifier = Modifier
+                        .background(color = colorScheme.background, shape = RoundedCornerShape(16.dp))
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+                Text(
+                        text = stringResource(id = R.string.about_changelog_heading),
+                        color = PresetColor.blue,
+                        style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                        text = stringResource(id = R.string.about_changelog_body),
+                        color = colorScheme.onBackground,
+                        style = MaterialTheme.typography.bodyMedium
+                )
         }
 }
 
@@ -135,10 +161,18 @@ private fun VersionLabel() {
                 )
                 Spacer(modifier = Modifier.weight(1.0f))
                 SelectionContainer {
-                        Text(
-                                text = version,
-                                color = colorScheme.onBackground
-                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                        text = version,
+                                        color = colorScheme.onBackground
+                                )
+                                Text(
+                                        text = stringResource(id = R.string.about_modified_by),
+                                        color = colorScheme.onBackground,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.alpha(0.66f)
+                                )
+                        }
                 }
         }
 }
