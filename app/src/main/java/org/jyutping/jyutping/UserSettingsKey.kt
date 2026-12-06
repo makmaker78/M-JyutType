@@ -46,4 +46,9 @@ object UserSettingsKey {
 
         /** 声调快捷输入方式。1=长按字母键弹声调面板 2=九宫格上方横向声调栏。 */
         const val ToneShortcutMode: String = "tone_shortcut_mode"
+
+        /** 聲調欄浮動位置（相對鍵盤區域左上角，單位 dp）。負值代表用默認位置。 */
+        const val ToneBarOffsetX: String = "tone_bar_offset_x"
+
+        const val ToneBarOffsetY: String = "tone_bar_offset_y"
 }

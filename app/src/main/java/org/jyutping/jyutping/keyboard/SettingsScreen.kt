@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Topic
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -421,6 +422,20 @@ fun SettingsScreen(height: Dp) {
                                                         fontSize = 11.sp,
                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
                                                 )
+                                                // 聲調欄可以被拖到鍵盤上任何位置，這裡提供一鍵復位。
+                                                if (toneShortcutMode == 2) {
+                                                        SettingsActionRow(
+                                                                icon = Icons.Outlined.RestartAlt,
+                                                                text = stringResource(id = R.string.keyboard_settings_tone_shortcut_reset_position),
+                                                                tint = tintColor,
+                                                                enable = true,
+                                                                onClick = {
+                                                                        context.audioFeedback(SoundEffect.Click)
+                                                                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                                                        context.resetToneBarOffset()
+                                                                }
+                                                        )
+                                                }
                                         }
                                 }
                         }
