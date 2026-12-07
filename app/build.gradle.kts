@@ -21,7 +21,7 @@ android {
                 // 版本碼必須高於設備上已裝的任何版本，否則無法覆蓋安裝（1.0.0 用過 75）。
                 // 同時 DatabasePreparer 用它作資料庫檔名，改動會從 assets 重新複製內置詞庫，
                 // 這正是本版需要的：確保設備上拿到含完整反查表的那份 95MB 詞庫。
-                versionCode = 84
+                versionCode = 85
                 versionName = "0.68.1-mak"
                 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
                 vectorDrawables.useSupportLibrary = true

@@ -60,5 +60,4 @@ object UserSettingsKey {
         const val ClearHistoryOnSecondSwipe: String = "clear_history_second_swipe"
 
         /** 清空撤銷歷史時是否給一條輕提示（Toast）。 */
-        const val ShowUndoStackClearedNotice: String = "show_undo_stack_cleared_notice"
 }

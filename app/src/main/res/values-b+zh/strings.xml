@@ -204,14 +204,13 @@
     <string name="about_modified_by">Modified by mak</string>
     <string name="about_changelog_heading">关于这个版本</string>
     <string name="about_update_heading">相对原版改了什么</string>
-    <string name="about_update_subtitle">在原项目基础上做的增加与修改</string>
-    <string name="about_update_body">退格键手势：左滑逐字删除、下拉逐条撤回、上滑清空&#10;删除与清空可逐步撤回（撤回历史）&#10;长按字母键直接绑定声调&#10;九键候选补全与读音筛选改进&#10;工具栏加入撤回键与简繁切换</string>
+    <string name="about_update_subtitle">基于 yuetyam 开源粤拼输入法 0.68.0 的二次修改</string>
+    <string name="about_update_body">设置页重构：首页分类入口（键盘、输入、候选与词库、关于）加二级分组卡片，替代原来的一条长列表&#10;退格键手势：轻点删字、长按连删、左滑慢删或快删、右滑撤销、上滑清空&#10;删除可撤销：每次删除动作单独记一段，右滑一次还回一段；输入框已空时再上滑，才清空撤销记录&#10;九键键盘：反查键改为 AA 元音键，一键带出 aa / oe / eo，少按几下&#10;声调快捷：九键长按 AA、ABC、DEF、GHI、JKL、MNO，为当前音节定 1–6 声&#10;简繁：默认简体，简、繁键可隐藏，默认字形可选；界面文字与读音匹配不受影响&#10;候选：更多页点读音临时筛选，选字即恢复；九键选音后不再漏单字&#10;词库：扩至 216,839 条并支持在线更新；新增独立「换行」键；界面文字统一简体</string>
     <string name="about_app_heading">关于本应用</string>
     <string name="about_app_subtitle">原项目、协议与致谢</string>
     <string name="about_app_body">基于 yuetyam 开源的粤拼输入法（v0.68.0，CC0-1.0）二次开发，本版为个人定制版，与原作者无隶属关系。&#10;&#10;粤语词库来自 rime-cantonese（CC BY 4.0）与 Unicode Unihan，版权归各词表作者所有。源代码沿用原项目协议公开。</string>
     <string name="about_rednote_label">小红书主页</string>
     <string name="about_footer">原项目作者 yuetyam · 本版修改 mak</string>
-    <string name="about_changelog_body">基于 yuetyam 开源嘅粤拼输入法（v0.68.0）二次开发嘅定制版。&#10;&#10;• 词库扩充至 216,839 条，支援在线热词更新&#10;• 退格手势：左滑删字、右滑撤销、上滑清屏&#10;• 声调快捷：长按 AA/ABC/DEF/GHI/JKL/MNO 对应声调 1-6&#10;• 候选「更多」页加入读音筛选（按首音节、不带声调数字）&#10;• 主键盘补上加独立换行键&#10;• 26键同三拼加大按键、默认静音同九键&#10;• 移除反查功能以缩细体积；署名：Modified by mak&#10;&#10;多谢 yuetyam 开源原项目。</string>
     <string name="settings_section_tone_shortcut">声调快捷</string>
     <string name="keyboard_settings_tone_shortcut_enabled_title">启用声调快捷</string>
     <string name="keyboard_settings_tone_shortcut_enabled_subtitle">长按九宫格字母键，为当前音节指定声调；短按仍然正常输入字母</string>
@@ -224,7 +223,4 @@
     <string name="keyboard_settings_default_script_subtitle">只改变上屏的文字，界面文字与粤拼读音匹配都不受影响</string>
     <string name="keyboard_settings_clear_history_second_swipe_title">第二次上滑清空撤销历史</string>
     <string name="keyboard_settings_clear_history_second_swipe_subtitle">上滑一次清空输入框文字（仍可撤销）；输入框已空时再上滑一次，才清掉全部撤销历史</string>
-    <string name="keyboard_settings_undo_cleared_notice_title">清空撤销历史时给个提示</string>
-    <string name="keyboard_settings_undo_cleared_notice_subtitle">一条轻提示，提醒这些删除已经无法恢复</string>
-    <string name="undo_stack_cleared_notice">撤销记录已清空</string>
 </resources>

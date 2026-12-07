@@ -136,7 +136,6 @@ fun SettingsScreen(height: Dp) {
         val isScriptSwitchKeyVisible by context.isScriptSwitchKeyVisible.collectAsState()
         val isSimplifiedPreferred by context.isSimplifiedPreferred.collectAsState()
         val isClearHistoryOnSecondSwipe by context.isClearHistoryOnSecondSwipeEnabled.collectAsState()
-        val isUndoStackClearedNoticeOn by context.isUndoStackClearedNoticeEnabled.collectAsState()
         val isTransferringMemory by InputMemoryHelper.shared(context).isTransferring.collectAsState()
         var isTryingToClearInputMemory by remember { mutableStateOf(false) }
         var page by remember { mutableStateOf(SettingsPage.Main) }
@@ -444,25 +443,6 @@ fun SettingsScreen(height: Dp) {
                                         }
                                         Text(
                                                 text = stringResource(id = R.string.keyboard_settings_clear_history_second_swipe_subtitle),
-                                                color = tintColor.copy(alpha = 0.6f),
-                                                fontSize = 11.sp,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-                                        )
-                                        SettingsDivider(isDarkMode, isHighContrastPreferred)
-                                        SettingsSwitchRow(
-                                                title = stringResource(id = R.string.keyboard_settings_undo_cleared_notice_title),
-                                                icon = Icons.Outlined.Keyboard,
-                                                tint = tintColor,
-                                                iconContainerColor = iconContainerColor,
-                                                accentColor = accentColor,
-                                                checked = isUndoStackClearedNoticeOn
-                                        ) {
-                                                context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(if (it) onHaptic else offHaptic)
-                                                context.updateUndoStackClearedNoticeEnabled(it)
-                                        }
-                                        Text(
-                                                text = stringResource(id = R.string.keyboard_settings_undo_cleared_notice_subtitle),
                                                 color = tintColor.copy(alpha = 0.6f),
                                                 fontSize = 11.sp,
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)

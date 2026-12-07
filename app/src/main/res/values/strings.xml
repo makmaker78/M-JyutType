@@ -204,14 +204,13 @@
     <string name="about_modified_by">Modified by mak</string>
     <string name="about_changelog_heading">About this build</string>
     <string name="about_update_heading">What this build adds and changes</string>
-    <string name="about_update_subtitle">Additions and changes on top of the original project</string>
-    <string name="about_update_body">Backspace gestures: swipe left to delete character by character, pull down to undo step by step, swipe up to clear&#10;Deletions and clears can be undone step by step (undo history)&#10;Long-press a letter key to bind a tone directly&#10;Better nine-key candidates and reading filter&#10;Undo key and Simplified/Traditional switch on the toolbar</string>
+    <string name="about_update_subtitle">A customized build of yuetyam\'s open-source Jyutping IME (v0.68.0)</string>
+    <string name="about_update_body">Settings rebuilt: home categories (Keyboard / Typing / Candidates &amp; Lexicon / About) with second-level grouped cards, replacing the single long list&#10;Backspace gestures: tap to delete, long-press to repeat, swipe left for slow / fast delete, swipe right to undo, swipe up to clear&#10;Deletions are undoable: each delete action is recorded as its own segment; swipe right brings back one segment, and only a further swipe up on an empty field clears the undo history&#10;Nine-key: the reverse-lookup key is now an AA vowel key, entering aa / oe / eo in one press&#10;Tone shortcut: long-press AA / ABC / DEF / GHI / JKL / MNO in nine-key to set tone 1-6 for the current syllable&#10;Simplified / Traditional: simplified by default, the key can be hidden, default script selectable; interface text and romanisation matching are unaffected&#10;Candidates: tap a reading in the expanded page for a temporary filter that ends once a character is committed; nine-key no longer drops single characters after a reading is picked&#10;Lexicon: 216,839 entries with online updates; a dedicated newline key; interface text in Simplified Chinese</string>
     <string name="about_app_heading">About this app</string>
     <string name="about_app_subtitle">Original project, licence and credits</string>
     <string name="about_app_body">A personal customized build based on yuetyam\'s open-source Jyutping IME (v0.68.0, CC0-1.0). Not affiliated with the original author.&#10;&#10;The Cantonese lexicon comes from rime-cantonese (CC BY 4.0) and Unicode Unihan; copyright belongs to their respective authors. Source stays under the original licence.</string>
     <string name="about_rednote_label">RedNote (Xiaohongshu)</string>
     <string name="about_footer">Original project by yuetyam · this build modified by mak</string>
-    <string name="about_changelog_body">A customized build based on yuetyam\'s open-source Jyutping IME (v0.68.0).&#10;&#10;• Lexicon expanded to 216,839 entries, with online hot-word updates&#10;• Backspace swipes: left to delete, right to undo, up to clear&#10;• Tone shortcut: long-press AA/ABC/DEF/GHI/JKL/MNO for tone 1-6&#10;• Reading filter in the expanded candidate list (by first syllable, no tone numbers)&#10;• Dedicated newline key added to all main keyboards&#10;• Bigger keys on 26-key and triple-stroke layouts; silent and nine-key by default&#10;• Reverse lookup removed to cut size; footer credit: Modified by mak&#10;&#10;Thanks to yuetyam for open-sourcing the original project.</string>
     <string name="settings_section_tone_shortcut">Tone Shortcut</string>
     <string name="keyboard_settings_tone_shortcut_enabled_title">Enable Tone Shortcut</string>
     <string name="keyboard_settings_tone_shortcut_enabled_subtitle">Long-press a nine-key letter to set the tone of the current syllable. A short tap still types the letter.</string>
@@ -224,7 +223,4 @@
     <string name="keyboard_settings_default_script_subtitle">Only changes the text that gets typed. The interface and Jyutping matching stay the same.</string>
     <string name="keyboard_settings_clear_history_second_swipe_title">Clear undo history on the second swipe</string>
     <string name="keyboard_settings_clear_history_second_swipe_subtitle">Up-swipe once to clear the text (still undoable). When the field is already empty, up-swipe again to drop the whole undo history.</string>
-    <string name="keyboard_settings_undo_cleared_notice_title">Show a hint when undo history is cleared</string>
-    <string name="keyboard_settings_undo_cleared_notice_subtitle">A short toast, so you know those deletions can no longer be restored.</string>
-    <string name="undo_stack_cleared_notice">Undo history cleared</string>
 </resources>

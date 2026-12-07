@@ -15,7 +15,6 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
-import android.widget.Toast
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
@@ -213,23 +212,6 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 sharedPreferences.edit {
                         putBoolean(UserSettingsKey.ClearHistoryOnSecondSwipe, isOn)
                 }
-        }
-
-        /** 清空撤銷歷史時要不要提示一句。默認開，但只給一條很輕的 Toast，不擋鍵盤。 */
-        val isUndoStackClearedNoticeEnabled: MutableStateFlow<Boolean> by lazy {
-                MutableStateFlow(sharedPreferences.getBoolean(UserSettingsKey.ShowUndoStackClearedNotice, true))
-        }
-        fun updateUndoStackClearedNoticeEnabled(isOn: Boolean) {
-                isUndoStackClearedNoticeEnabled.value = isOn
-                sharedPreferences.edit {
-                        putBoolean(UserSettingsKey.ShowUndoStackClearedNotice, isOn)
-                }
-        }
-
-        /** 輕提示：只用系統 Toast，不做自繪浮層，避免又一次擋在鍵盤上。 */
-        private fun showNotice(text: String) {
-                if (text.isEmpty()) return
-                Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
         }
 
         /**
@@ -1686,19 +1668,19 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         private var selectedSidebarEntries: List<SidebarEntry> = emptyList()
         private var nineKeyCachedCandidates: List<Candidate> = emptyList()
         /**
-         * 側欄選音。整條邏輯只依「讀音文本」判斷，不依賴 index：
-         * 點未選中的音 → 追加；點已選中的末尾音 → 取消；點已選中的非末尾音 → 全部清空。
-         * 這樣列表怎麼排、重組多少次都不影響結果，點一次就生效。
+         * 側欄選音。這是**臨時篩選**，不是鎖定：
+         * - 點沒選中的讀音 → 直接切到該讀音（不追加成序列、也不碰其他項）；
+         * - 點已經選中的讀音 → 取消，回到全部；
+         * - 側欄列表本身永遠按「未篩選」的完整候選計算，所以點完不會把別的讀音弄丟。
          */
         fun handleSidebarTap(index: Int, entry: SidebarEntry) {
-                val current: MutableList<String> = selectedSidebarEntries.map { it.text }.toMutableList()
-                val tappedAt: Int = current.indexOf(entry.text)
-                when {
-                        tappedAt < 0 -> current.add(entry.text)
-                        tappedAt == current.lastIndex -> current.removeAt(current.lastIndex)
-                        else -> current.clear()
+                val tapped: String = entry.text
+                val isSelectedBefore: Boolean = selectedSidebarEntries.any { it.text == tapped }
+                selectedSidebarEntries = if (isSelectedBefore) {
+                        emptyList()
+                } else {
+                        listOf(SidebarEntry(text = tapped, isSelected = true))
                 }
-                selectedSidebarEntries = current.map { SidebarEntry(text = it, isSelected = true) }
                 updateSidebarEntries()
                 candidateState.value += 1L
         }
@@ -1706,35 +1688,32 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 // 聲調排序在這一層統一施加：原始結果存在 nineKeyCachedCandidates，
                 // 對外顯示的候選則是「聲調排序後 + 側欄篩選後」的結果。
                 val toneOrdered: List<Candidate> = applyToneOrder(nineKeyCachedCandidates)
-                if (shouldRefresh || selectedSidebarEntries.isEmpty()) {
-                        candidates.value = toneOrdered
-                        sidebarEntries.value = toneOrdered.mapNotNull { if (it.isNotCantonese) null else it.lexicon.romanization.split(PresetString.SPACE).firstOrNull()?.dropLast(1) }
-                                .distinct()
-                                .map { SidebarEntry(it) }
-                        selectedSidebarEntries = emptyList()
-                } else {
-                        val selected = selectedSidebarEntries.map { it.text }
-                        val selectedCount = selectedSidebarEntries.size
-                        val filtered: List<Candidate> = toneOrdered.filter { item ->
-                                val syllables = item.lexicon.romanization.filterNot { it.isCantoneseToneDigit }.split(PresetString.SPACE)
-                                return@filter if (syllables.size < selectedCount) selected.take(syllables.size) == syllables else syllables.take(selectedCount) == selected
+                val selected: List<String> = selectedSidebarEntries.map { it.text }
+                // 側欄讀音**永遠**以未篩選的完整候選計算。
+                // 舊版篩選後會把 sidebarEntries 換成「只剩選中那一項」，其他讀音從此點不到，
+                // 用戶只能先上屏、或再點同一個音「回彈」，看起來就像卡死在該篩選裡。
+                val syllables: List<String> = toneOrdered.mapNotNull { item ->
+                        if (item.isNotCantonese) null else item.lexicon.romanization.split(PresetString.SPACE).firstOrNull()?.dropLast(1)
+                }.distinct()
+                when {
+                        shouldRefresh || selected.isEmpty() -> {
+                                candidates.value = toneOrdered
+                                selectedSidebarEntries = emptyList()
                         }
-                        // 選音後補回單字候選：多字詞會把單字擠出列表，而單字的
-                        // anchors_9key 只有首字母碼，按錨點查會落進幾千條的大池子裡被截斷。
-                        // 這裡用首音節的完整拼碼精確補回，保證「選了 wan 就一定能看到云」。
-                        candidates.value = supplementSingleCharacterCandidates(source = filtered, firstSyllable = selected.firstOrNull())
-                        val selectedLength = selected.fold(0) { acc, text -> acc + text.length }
-                        if (selectedLength >= pulses.size) {
-                                sidebarEntries.value = selectedSidebarEntries
-                        } else {
-                                val leadingLength = selectedLength + selectedCount
-                                val newEntries = candidates.value.mapNotNull { candidate -> candidate.lexicon.romanization.filterNot { it.isCantoneseToneDigit }.drop(leadingLength).split(PresetString.SPACE).firstOrNull() }
-                                        .filterNot { it.isBlank() }
-                                        .distinct()
-                                        .map { SidebarEntry(it) }
-                                sidebarEntries.value = selectedSidebarEntries + newEntries
+                        else -> {
+                                val selectedCount: Int = selected.size
+                                val filtered: List<Candidate> = toneOrdered.filter { item ->
+                                        val parts: List<String> = item.lexicon.romanization.filterNot { it.isCantoneseToneDigit }.split(PresetString.SPACE)
+                                        return@filter if (parts.size < selectedCount) selected.take(parts.size) == parts else parts.take(selectedCount) == selected
+                                }
+                                // 選音後補回單字候選：多字詞會把單字擠出列表，而單字的
+                                // anchors_9key 只有首字母碼，按錨點查會落進幾千條的大池子裡被截斷。
+                                // 這裡用首音節的完整拼碼精確補回，保證「選了 wan 就一定能看到云」。
+                                candidates.value = supplementSingleCharacterCandidates(source = filtered, firstSyllable = selected.firstOrNull())
                         }
                 }
+                val highlighted: Set<String> = selectedSidebarEntries.map { it.text }.toSet()
+                sidebarEntries.value = syllables.map { SidebarEntry(text = it, isSelected = it in highlighted) }
                 refreshCandidateSyllables()
         }
         private fun clearSidebarEntries() {
@@ -1792,8 +1771,11 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         fun selectCandidate(candidate: Candidate? = null, index: Int = 0) {
                 val item: Candidate = candidate ?: candidates.value.getOrNull(index) ?: return
                 commitTextAndRecord(item.text)
-                // 字上屏 = 這一輪選字結束，左欄的臨時讀音篩選同時解除（下一次點別的讀音不用先「回彈」）
+                // 字上屏 = 這一輪選字結束：左欄臨時讀音篩選與九鍵側欄選音同時解除
                 releaseSyllableFilterAfterCommit()
+                if (selectedSidebarEntries.isNotEmpty()) {
+                        selectedSidebarEntries = emptyList()
+                }
                 if (item.isCantonese) {
                         selectedLexicons.add(item.lexicon)
                 } else {
@@ -1875,14 +1857,12 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          *
          * 等于「清回收站」：手上已经没有文字可删，再滑就是明确表示
          * 「之前那些删掉的也不要了」。此后右滑再也恢复不回来。
-         * 只在设置里开启了「二次清空」时才执行，并且可以单独关掉提示。
+         * 只在设置里开启了「二次清空」时才执行；不再弹任何提示条
+         *（原先那条 Toast 在部分机型上根本弹不出来，留着只会让人以为坏了，已删除）。
          */
         fun clearUndoStack() {
                 inputHistory.clear()
                 committedLengthStack.clear()
-                if (isUndoStackClearedNoticeEnabled.value) {
-                        showNotice(getString(R.string.undo_stack_cleared_notice))
-                }
         }
 
         /**
