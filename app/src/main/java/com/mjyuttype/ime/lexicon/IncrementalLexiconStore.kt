@@ -126,6 +126,34 @@ object IncrementalLexiconStore {
                 }
         }
 
+        /**
+         * 把新同步的词条并入本地留底（保留历史），供 APK 升级重建主库后重放。
+         *
+         * 合并而不是覆盖：每次同步可能只带来几条新词，覆盖会把以前同步的丢掉。
+         * 超过上限时保留最新的部分，宁可少留底也不要让文件无限长大。
+         */
+        fun appendCache(context: Context, entries: List<Entry>) {
+                if (entries.isEmpty()) return
+                try {
+                        val merged: LinkedHashMap<Pair<String, String>, Entry> = LinkedHashMap()
+                        for (old in loadCache(context)) {
+                                merged[old.word to old.romanization] = old
+                        }
+                        for (entry in entries) {
+                                merged[entry.word to entry.romanization] = entry
+                        }
+                        val kept: List<Entry> = merged.values.toList().takeLast(MAX_ENTRIES)
+                        val target: File = File(context.filesDir, CACHE_FILENAME)
+                        val temporary: File = File(context.filesDir, "$CACHE_FILENAME.tmp")
+                        val content: String = kept.joinToString(separator = "\n") { "${it.word}\t${it.romanization}" }
+                        temporary.writeText(content, Charsets.UTF_8)
+                        if (target.exists()) target.delete()
+                        temporary.renameTo(target)
+                } catch (_: Throwable) {
+                        // 留底失败不影响本次词库更新，下次会重新同步。
+                }
+        }
+
         /** 主库刚被重建（APK 升级）时调用，把历史增量词重新写回去。 */
         fun replay(context: Context): Int {
                 val entries: List<Entry> = loadCache(context)

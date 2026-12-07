@@ -205,7 +205,7 @@
     <string name="about_changelog_heading">关于这个版本</string>
     <string name="about_update_heading">相对原版改了什么</string>
     <string name="about_update_subtitle">基于 yuetyam 开源粤拼输入法 0.68.0 的二次修改</string>
-    <string name="about_update_body">设置页：\n首页按「键盘、输入、候选与词库、关于」分类，二级页改用分组卡片，替代原来的一条长列表。\n\n退格手势：\n轻点删一字、长按连删、左滑慢删或快删、右滑撤销、上滑清空。\n\n删除可撤销：\n每次删除动作单独记一段，右滑一次只还一段；输入框已空时再上滑，才清空撤销记录。\n\n新增九键输入：\n在原有方案之外新增一套提高效率的九键输入法，左上角改为 AA，按一下直接打出 aa 两个字母。\n\n123 与符号键：\n短按进数字页，长按进符号页；数字页的等号、加号换成换行键，避免误触。\n\n声调快捷：\n九键长按 AA、ABC、DEF、GHI、JKL、MNO，为当前音节定 1–6 声。\n\n读音筛选：\n更多页点读音临时筛选，选字即恢复；九键按音选字后不再漏单字。\n\n词库：\n扩至 216,839 条，支持在线更新。</string>
+    <string name="about_update_body">设置页：\n首页按「键盘、输入、候选与词库、关于」分类，二级页改用分组卡片，替代原来的一条长列表。\n\n退格手势：\n轻点删一字、长按连删、左滑慢删或快删、右滑撤销、上滑清空。\n\n删除可撤销：\n每次删除动作单独记一段，右滑一次只还一段；输入框已空时再上滑，才清空撤销记录。\n\n新增九键输入：\n在原有方案之外新增一套提高效率的九键输入法，左上角改为 AA，按一下直接打出 aa 两个字母。\n\n123 与符号键：\n短按进数字页，长按进符号页；数字页的等号、加号换成换行键，避免误触。\n\n声调快捷：\n九键长按 AA、ABC、DEF、GHI、JKL、MNO，为当前音节定 1–6 声。\n\n读音筛选：\n更多页点读音临时筛选，选字即恢复；九键按音选字后不再漏单字。\n\n词库：\n扩至 253,521 条，支持在线更新。</string>
     <string name="about_app_heading">关于本应用</string>
     <string name="about_app_subtitle">原项目、协议与致谢</string>
     <string name="about_app_body">基于 yuetyam 开源的粤拼输入法（v0.68.0，CC0-1.0）二次开发，本版为个人定制版，与原作者无隶属关系。\n\n粤语词库来自 rime-cantonese（CC BY 4.0）与 Unicode Unihan，版权归各词表作者所有。源代码沿用原项目协议公开。</string>

@@ -19,7 +19,7 @@
 
 | 项目 | 原版 0.68.0 | 本版 M-JyutType 1.0.0 |
 |---|---|---|
-| 词库 | 185,711 条 | **216,839 条**（补入 rime-cantonese 与 Unihan 的生僻字词） |
+| 词库 | 185,711 条 | **253,521 条**（去重词数；补入 rime-cantonese 词组表派生读音的 53,631 条） |
 | 输入方案 | 26 键、26 键三拼、九键反查 | 上述之外**新增一套九键**：左上角反查键改为 **AA**，按一下直接出 `aa` 两个字母 |
 | 声调输入 | 打声调数字 | 九键**长按** AA/ABC/DEF/GHI/JKL/MNO 为当前音节定 1–6 声；短按仍是正常字母 |
 | 退格键 | 单击删一字 | **单击删一字 / 长按每 90ms 连删 / 左滑慢删或快删 / 右滑撤销 / 上滑清空**，三处退格键统一 |
@@ -54,11 +54,10 @@
 
 设置 → 候选与词库 → 「立即检查词库更新」，会给出明确结果；开机后也会在 Wi-Fi 下静默检查一次（24 小时一次）。
 
-- 词包是纯文本（`词条<TAB>粤拼`），单包上限 2 万条 / 4 MB，下载后校验 SHA-256 才写入。
-- 托管在公开仓库 `makmaker78/m-jyuttype-lexicon`，经 **jsDelivr（cdn / fastly / gcore 三节点）**、**statically**、**gh-proxy** 五个免费源按顺序回退，国内无需任何特殊网络环境。
+- 同步两个上游文件：`jyut6ping3.words.dict.yaml`（带粤拼的词，直接入库）与 `jyut6ping3.phrase.dict.yaml`（只有词、无粤拼，逐字取音、只收每个字读音唯一的词组）。
+- 直接同步开源词典 **rime/rime-cantonese**（CC BY 4.0 / ODbL），经 **jsDelivr（cdn / fastly / gcore 三节点）** 转发，国内无需任何特殊网络环境，也不需要作者自己的服务器、账号或令牌。
+- 写入是幂等的（`INSERT ... WHERE NOT EXISTS`），重复同步不会产生重复词条；同步到的词会留底，APK 升级重建主库后自动重放。
 - 全部失败时只提示「连不上词库服务器」，不影响打字。
-- 以后换成自建对象存储（如腾讯云 COS），只需改 `IncrementalLexiconUpdater` 的 `BASE_URLS` 与 `ALLOWED_HOSTS` 两处。
-- 生成词包：`python tools/build_lexicon_pack.py`，产物在 `dist/lexicon/`。
 
 ---
 
