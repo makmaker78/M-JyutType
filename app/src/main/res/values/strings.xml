@@ -216,4 +216,17 @@
     <string name="keyboard_settings_tone_shortcut_enabled_title">Enable Tone Shortcut</string>
     <string name="keyboard_settings_tone_shortcut_enabled_subtitle">Long-press a nine-key letter to set the tone of the current syllable. A short tap still types the letter.</string>
     <string name="keyboard_settings_tone_shortcut_mode_subtitle">AA=1  ABC=2  DEF=3  GHI=4  JKL=5  MNO=6. Nothing happens when no syllable has been typed yet.</string>
+    <string name="settings_section_character_script">Script</string>
+    <string name="keyboard_settings_script_switch_visible_title">Show the 简 / 繁 key</string>
+    <string name="keyboard_settings_script_switch_visible_subtitle">Turn it off to keep the toolbar cleaner. You can still switch here.</string>
+    <string name="keyboard_settings_default_script_title">Default script</string>
+    <string name="keyboard_settings_default_script_simplified">Simplified first</string>
+    <string name="keyboard_settings_default_script_traditional">Traditional first</string>
+    <string name="keyboard_settings_default_script_subtitle">Only changes the text that gets typed. The interface and Jyutping matching stay the same.</string>
+    <string name="settings_section_undo_clear">Undo &amp; Clear</string>
+    <string name="keyboard_settings_clear_history_second_swipe_title">Clear undo history on the second swipe</string>
+    <string name="keyboard_settings_clear_history_second_swipe_subtitle">Up-swipe once to clear the text (still undoable). When the field is already empty, up-swipe again to drop the whole undo history.</string>
+    <string name="keyboard_settings_undo_cleared_notice_title">Show a hint when undo history is cleared</string>
+    <string name="keyboard_settings_undo_cleared_notice_subtitle">A short toast, so you know those deletions can no longer be restored.</string>
+    <string name="undo_stack_cleared_notice">Undo history cleared</string>
 </resources>

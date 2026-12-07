@@ -48,6 +48,7 @@ fun ToolBar() {
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val isDarkMode by context.isDarkMode.collectAsState()
+        val isScriptSwitchKeyVisible by context.isScriptSwitchKeyVisible.collectAsState()
         val iconTint: Color = if (isDarkMode) Color.White else Color.Black
         val pressedBackColor: Color = if (isDarkMode) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.07f)
         Row(
@@ -130,18 +131,20 @@ fun ToolBar() {
                                 tint = iconTint
                         )
                 }
-                Box(
-                        modifier = Modifier
-                                .clickable(interactionSource = interactionSource, indication = null) {
-                                        context.audioFeedback(SoundEffect.Click)
-                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
-                                        context.toggleCharacterScriptVariant()
-                                }
-                                .width(scriptSwitchWidth)
-                                .fillMaxHeight(),
-                        contentAlignment = Alignment.Center
-                ) {
-                        CharacterSetSwitch()
+                if (isScriptSwitchKeyVisible) {
+                        Box(
+                                modifier = Modifier
+                                        .clickable(interactionSource = interactionSource, indication = null) {
+                                                context.audioFeedback(SoundEffect.Click)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
+                                                context.toggleCharacterScriptVariant()
+                                        }
+                                        .width(scriptSwitchWidth)
+                                        .fillMaxHeight(),
+                                contentAlignment = Alignment.Center
+                        ) {
+                                CharacterSetSwitch()
+                        }
                 }
                 IconButton(
                         onClick = {

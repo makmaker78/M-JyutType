@@ -1,48 +1,58 @@
 package org.jyutping.jyutping.utilities
 
 /**
- * 上屏内容历史栈。
+ * 上屏内容历史栈（撤销栈）。
  *
  * 只服务一件事：让「删除」变成可回溯的操作。
  *
  * 记录两类内容，按发生顺序入栈：
  * 1. [Record.isDeletion] = false —— 每一次上屏提交的文字（经 commitText 写进输入框的内容）；
- * 2. [Record.isDeletion] = true —— 每一次真正从输入框里删掉的文字（退格、滑动连删）。
+ * 2. [Record.isDeletion] = true —— 一段**连续删除**中被删掉的文字，合并成一条记录。
  *
- * 为什么不用原来的「只记长度」方案：
- * 旧的 committedLengthStack 只保存 UTF-16 长度，删除靠 deleteSurroundingText 实现。
- * 这种方案能「撤回上一条」，但无法把删掉的文字还回来——文字内容已经丢了。
- * 要支持「恢复上一条 / 恢复全部」，必须把文字本身缓存下来。
+ * 记录粒度：**一次删除动作 = 一段 = 一条记录**。
+ * - 同一段删除里的逐字删除（左滑连删、长按连删、上滑清屏）合成一条，
+ *   右滑撤销一次就能把这一段完整写回去；
+ * - 段落之间一定隔着一次上屏提交（或一次手势结束），绝不跨段合并，
+ *   所以「删第一段 → 上屏第二段 → 删第二段」时，右滑一次只恢复第二段，
+ *   不会把第一段一起拉回来。
  *
- * 记录粒度：**一次删除动作 = 一条独立记录，绝不做时间窗口合并**。
- * 撤销必须严格「一次只还回上一步删掉的那一段」。如果连删的几个字被并成一条，
- * 一次撤销就会把它们一股脑写回去，等于批量恢复，不符合预期。
- * 所以这里只按操作步骤逐条压栈，撤销时只弹最上面那一条。
+ * 段落切分不依赖任何「停顿多久算一段」的时间常数：
+ * 切分点是**事件边界** —— 上屏提交、手势结束、输入框切换、撤销动作本身。
+ * 这样无论用户删得快还是慢，语义都一致。
  */
 class InputHistoryStack {
 
         /**
          * 一条历史记录。
          *
-         * @param text 文字内容。提交记录为提交的原文；删除记录为被删掉的那一段。
+         * @param text 文字内容。提交记录为提交的原文；删除记录为这一整段被删掉的文字（按原文顺序）。
          * @param isDeletion true 表示这是「被删掉的文字」，撤销时应当重新写回输入框。
          */
         data class Record(val text: String, val isDeletion: Boolean)
 
         private val records: ArrayDeque<Record> = ArrayDeque()
 
+        /**
+         * 当前是否有一段「还没收口」的删除。
+         *
+         * 收口（[sealDeletionSegment]）之后，下一次删除一定新开一段。
+         */
+        private var isSegmentOpen: Boolean = false
+
         val isEmpty: Boolean get() = records.isEmpty()
         val size: Int get() = records.size
 
-        /** 当前可恢复的删除记录条数，即「还能撤销几步」。 */
+        /** 当前可恢复的删除段数，即「还能撤销几步」。 */
         val deletionCount: Int get() = records.count { it.isDeletion }
 
         /**
          * 记录一次上屏提交。
          *
+         * 提交是天然的段落边界：先把未收口的删除段收口，再记录提交本身。
          * 空提交（例如用 commitText("") 删除选区）不入栈，避免产生无意义的记录。
          */
         fun recordCommit(text: CharSequence) {
+                sealDeletionSegment()
                 val content: String = text.toString()
                 if (content.isEmpty()) return
                 records.addLast(Record(text = content.take(MAX_RECORD_LENGTH), isDeletion = false))
@@ -50,93 +60,56 @@ class InputHistoryStack {
         }
 
         /**
-         * 记录一次删除。一次调用 = 一条独立记录，不与其他记录合并。
+         * 记录一次删除。
          *
-         * @param text 被删掉的文字，调用方需保证顺序与原文一致。
+         * 同一段删除里的多次调用会合并到同一条记录的**开头**：
+         * 退格总是从后往前删，先删的字符在原文中靠右，
+         * 因此新删的字符要拼在已有内容之前，拼出来的才是原文顺序。
+         *
+         * @param text 这一次被删掉的文字，调用方需保证自身顺序与原文一致。
          */
         fun recordDeletion(text: String) {
                 if (text.isEmpty()) return
+                val last: Record? = records.lastOrNull()
+                if (isSegmentOpen && last != null && last.isDeletion) {
+                        val merged: String = (text + last.text).takeLast(MAX_RECORD_LENGTH)
+                        records.removeLast()
+                        records.addLast(Record(text = merged, isDeletion = true))
+                        return
+                }
+                isSegmentOpen = true
                 records.addLast(Record(text = text.take(MAX_RECORD_LENGTH), isDeletion = true))
                 trim()
         }
 
         /**
-         * 弹出最近一条**删除**记录，供单步撤销使用。
+         * 收口当前删除段。
+         *
+         * 手势结束、上屏提交、切换输入框、执行撤销时都要调用，
+         * 保证「下一段删除」一定是新的一条记录。
+         */
+        fun sealDeletionSegment() {
+                isSegmentOpen = false
+        }
+
+        /**
+         * 弹出栈顶的删除段，供单步撤销使用。
          *
          * 只取栈顶那一条，不做任何合并、不做批量。
          * 途中遇到的提交记录会被丢弃：它们只是「上屏过什么」的痕迹，
          * 没有可恢复的内容，留着反而会挡住撤销。
          */
         fun undoLastDeletion(): Record? {
+                sealDeletionSegment()
                 while (true) {
                         val record: Record = records.removeLastOrNull() ?: return null
                         if (record.isDeletion) return record
                 }
         }
 
-        /**
-         * 弹出栈顶的一条记录，**不区分类型**，供「撤回上一步」使用。
-         *
-         * 撤回键的语义是「把刚才那一步退回去」：
-         * - 栈顶是删除记录 → 把删掉的文字写回来；
-         * - 栈顶是上屏记录 → 把那一段上屏的文字退掉。
-         * 两种都算「一步」，所以这里不做类型筛选。
-         */
-        fun popLastStep(): Record? = records.removeLastOrNull()
-
-        /** 当前可撤回的步数（删除记录 + 上屏记录）。 */
-        val stepCount: Int get() = records.size
-
-        /**
-         * 取出全部记录并清空栈，供「批量撤回」使用。返回顺序为「新 → 旧」。
-         */
-        fun drainAllSteps(): List<Record> {
-                val collected: MutableList<Record> = mutableListOf()
-                while (true) {
-                        val record: Record = records.removeLastOrNull() ?: break
-                        collected.add(record)
-                }
-                return collected
-        }
-
-        /**
-         * 取出全部删除记录并清空栈，供「恢复全部」使用。
-         *
-         * 返回顺序为「新 → 旧」。调用方按此顺序依次 commitText 插回光标处，
-         * 得到的文字顺序与原输入顺序一致（因为在同一光标位置反复插入时，
-         * 后插入的会排在先插入的右边）。
-         */
-        fun drainDeletions(): List<String> {
-                val collected: MutableList<String> = mutableListOf()
-                while (true) {
-                        val record: Record = records.removeLastOrNull() ?: break
-                        if (record.isDeletion) {
-                                collected.add(record.text)
-                        }
-                }
-                return collected
-        }
-
-        /**
-         * 只取出**栈顶连续的一段删除记录**，遇到第一条「上屏」记录立即停止并保留它。
-         *
-         * 返回顺序为「新 → 旧」。这样「删除第一段 → 上屏第二段 → 删除第二段」时，
-         * 批量撤回只会恢复第二段，不会跨过中间的上屏记录把第一段也带回来
-         * —— 这正是「一次右滑把两段都恢复」的根因。
-         */
-        fun drainRecentDeletions(): List<String> {
-                val collected: MutableList<String> = mutableListOf()
-                while (true) {
-                        val record: Record = records.lastOrNull() ?: break
-                        if (record.isDeletion.not()) break
-                        records.removeLast()
-                        collected.add(record.text)
-                }
-                return collected
-        }
-
         fun clear() {
                 records.clear()
+                isSegmentOpen = false
         }
 
         private fun trim() {
@@ -149,8 +122,8 @@ class InputHistoryStack {
                 /** 最多保留多少条记录，避免长时间输入把内存吃光。 */
                 const val MAX_RECORDS: Int = 400
 
-                /** 单条记录最多缓存多少字符（UTF-16 码元）。超出部分丢弃，不做无限缓存。 */
-                const val MAX_RECORD_LENGTH: Int = 1000
+                /** 单条记录最多缓存多少字符（UTF-16 码元）。超出部分丢弃最靠前的部分。 */
+                const val MAX_RECORD_LENGTH: Int = 2000
         }
 
         /**

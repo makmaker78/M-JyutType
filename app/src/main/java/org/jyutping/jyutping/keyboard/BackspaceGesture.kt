@@ -37,17 +37,14 @@ enum class BackspaceSwipeMode {
         /** 左滑深档：快速连续删除已上屏文字 */
         FastDelete,
 
-        /** 右滑浅档：单步撤销，恢复最近一次删掉的文字 */
-        Undo,
-
-        /** 右滑到底：一次性恢复全部被删掉的文字 */
-        RestoreAll
+        /** 右滑：撤销最近删掉的那一段文字（一次只还一段，没有「全部恢复」档） */
+        Undo
 }
 
 /**
  * 退格键手势状态，供按键外观（按压态、拖拽态、上滑待命态、左右滑档位）使用。
  *
- * 只驱动按键本身的颜色与进度条，不再产生任何文字提示。
+ * 只驱动按键本身的颜色与进度条，不产生任何文字提示。
  */
 class BackspaceGestureState {
 
@@ -63,11 +60,11 @@ class BackspaceGestureState {
         var isLongPressing by mutableStateOf(false)
                 internal set
 
-        /** 已达到短上滑阈值：松开只清预编辑内容 */
+        /** 已进入上滑档位：松手会清空输入框里的文字（可撤销） */
         var isArmed by mutableStateOf(false)
                 internal set
 
-        /** 已达到长上滑阈值：松开清空整个输入框 */
+        /** 已进入上滑档位，且输入框本来就是空的：松手会清空撤销历史（不可恢复） */
         var isClearing by mutableStateOf(false)
                 internal set
 
@@ -114,35 +111,30 @@ private enum class BackspacePhase {
  *    - 超过 [slowDeleteThresholdDp] → 慢速逐字删除，每 [slowDeleteIntervalMillis] 删一个；
  *    - 继续滑到 [fastDeleteThresholdDp] → 快速连续删除，每 [fastDeleteIntervalMillis] 删一个；
  *    - 按住不动也会按当前档位的节奏继续删，抬手即停；
- * 4. 向右滑动：
- *    - 超过 [undoThresholdDp] 松手 → 单步撤销，恢复最近一次删掉的文字；
- *    - 滑到 [restoreAllThresholdDp] 松手 → 一次性恢复全部被删文字；
- *    - 拖动过程中不执行，只给提示，抬手才结算，避免误触连撤；
- *    - 「全部恢复」的实际距离还会按键宽收紧（不超过键宽 0.75），
- *      因为退格键紧贴屏幕右缘，滑太远会撞上系统返回手势，导致手势被系统抢走；
- * 5. 向上短距离滑动并在档位内松手 → 只清未上屏的预编辑内容；
- * 6. 向上长距离滑动并在档位内松手 → 只删光标之前的全部内容，光标之后的文字保留；
- * 7. 上滑中途松手、滑回阈值下方再松手、下滑、未达到任何阈值 → 取消，不执行任何操作。
+ * 4. 向右滑动并松手 → 撤销最近删掉的**一段**文字（一次一段，逐条往前）；
+ * 5. 向上滑动并松手 → 分两层，只看「输入框里还有没有东西」：
+ *    - 有内容（预编辑拼音或已上屏文字）→ 清空光标前的全部内容，内容进撤销栈，可右滑恢复；
+ *    - 本来就是空的 → 再上滑一次才清空**全部撤销历史**（清回收站，不可恢复），
+ *      这一层受设置项 [JyutpingInputMethodService.isClearHistoryOnSecondSwipeEnabled] 控制；
+ * 6. 上滑中途松手、滑回阈值下方再松手、下滑、未达到任何阈值 → 取消，不执行任何操作。
  *
  * 防误触设计：
  * - 任意方向位移超过系统触摸阈值即退出长按判定，慢速滑动不会被误判成连删；
  * - 长按一旦触发就忽略后续滑动；
  * - 水平/竖直方向按「谁大听谁的」锁定，斜着滑不会同时触发删除和清空；
- * - 上滑待命有回退降级（长滑退回 70% 以下降为短滑，短滑退回 60% 以下解除）。
+ * - 上滑待命有回退降级（滑回阈值下方自动解除）。
  *
  * 阈值可通过设置项「滑動靈敏度」整体缩放，见 [JyutpingInputMethodService.backspaceSwipeSensitivity]。
  */
 private const val slowDeleteThresholdDp: Float = 12f
 private const val fastDeleteThresholdDp: Float = 48f
 
-/** 右滑单步撤销：压到 8dp，几乎一动就触发，不必滑到屏幕边缘。 */
+/** 右滑撤销：压到 8dp，几乎一动就触发，不必滑到屏幕边缘。 */
 private const val undoThresholdDp: Float = 8f
 
-/** 右滑全部恢复：40dp，是明确的第二档，只有拉到底才触发。 */
-private const val restoreAllThresholdDp: Float = 40f
+/** 上滑：单一阈值，清什么由「输入框里有没有东西」决定，不由滑多远决定。 */
+private const val verticalThresholdDp: Float = 16f
 
-private const val verticalShortThresholdDp: Float = 12f
-private const val verticalLongThresholdDp: Float = 48f
 private const val slowDeleteIntervalMillis: Long = 180L
 private const val fastDeleteIntervalMillis: Long = 45L
 
@@ -174,25 +166,15 @@ fun Modifier.backspaceGesture(
                 val slowThreshold: Float = slowDeleteThresholdDp.dp.toPx() * scale
                 val fastThreshold: Float = fastDeleteThresholdDp.dp.toPx() * scale
                 val undoThreshold: Float = undoThresholdDp.dp.toPx() * scale
-                // 「全部恢复」的距离还要受按键宽度约束：退格键贴着屏幕右缘，
-                // 手指继续右滑会进入系统返回手势区，事件被系统接管后手势就断了。
-                // 因此把它收紧到键宽的 0.75 以内，保证在键内就能完成整段手势。
-                val keyWidth: Float = size.width.toFloat()
                 // 右滑起手补偿：按在键的右半部（更贴屏幕边缘）时预付半个阈值，
-                // 保证「从键内起手」就够得着单步撤销，不必真的滑到屏幕外去
+                // 保证「从键内起手」就够得着撤销，不必真的滑到屏幕外去
+                val keyWidth: Float = size.width.toFloat()
                 val rightStartBonus: Float = if (keyWidth > 0f && downX > keyWidth * 0.5f) {
                         undoThreshold * 0.5f
                 } else {
                         0f
                 }
-                val restoreAllThreshold: Float = if (keyWidth > 0f) {
-                        minOf(restoreAllThresholdDp.dp.toPx() * scale, keyWidth * 0.75f)
-                                .coerceAtLeast(undoThreshold * 2f)
-                } else {
-                        restoreAllThresholdDp.dp.toPx() * scale
-                }
-                val verticalShortThreshold: Float = verticalShortThresholdDp.dp.toPx()
-                val verticalLongThreshold: Float = verticalLongThresholdDp.dp.toPx()
+                val verticalThreshold: Float = verticalThresholdDp.dp.toPx()
 
                 var totalDx: Float = 0f
                 var totalDy: Float = 0f
@@ -322,7 +304,7 @@ fun Modifier.backspaceGesture(
                                                 }
                                         }
                                         isHorizontal -> {
-                                                // ── 右滑：撤销 / 恢复全部 ──
+                                                // ── 右滑：撤销最近一段删除 ──
                                                 var mode: BackspaceSwipeMode = BackspaceSwipeMode.Idle
                                                 var isReleased: Boolean = false
                                                 while (isReleased.not()) {
@@ -344,10 +326,10 @@ fun Modifier.backspaceGesture(
                                                         // 再加起手补偿，保证判定以按键内部为起点，不用贴屏幕边缘。
                                                         totalDx = (change.position.x - downX + rightStartBonus).coerceAtLeast(0f)
                                                         change.consume()
-                                                        val nextMode: BackspaceSwipeMode = when {
-                                                                totalDx >= restoreAllThreshold -> BackspaceSwipeMode.RestoreAll
-                                                                totalDx >= undoThreshold -> BackspaceSwipeMode.Undo
-                                                                else -> BackspaceSwipeMode.Idle
+                                                        val nextMode: BackspaceSwipeMode = if (totalDx >= undoThreshold) {
+                                                                BackspaceSwipeMode.Undo
+                                                        } else {
+                                                                BackspaceSwipeMode.Idle
                                                         }
                                                         if (nextMode != mode) {
                                                                 mode = nextMode
@@ -356,41 +338,22 @@ fun Modifier.backspaceGesture(
                                                                         service.hapticFeedback(view, HapticFeedbackConstants.CLOCK_TICK)
                                                                 }
                                                         }
-                                                        // 进度分两段：刚进撤销档就跳到 30%，滑向「全部恢复」再补满，
-                                                        // 这样档位一触发就有明显反馈，不会看起来像没反应
-                                                        state.progress = if (totalDx <= undoThreshold) {
-                                                                (totalDx / undoThreshold) * 0.3f
-                                                        } else {
-                                                                0.3f + (totalDx - undoThreshold) / (restoreAllThreshold - undoThreshold) * 0.7f
-                                                        }.coerceIn(0f, 1f)
+                                                        state.progress = (totalDx / undoThreshold).coerceIn(0f, 1f)
                                                         if (change.changedToUpIgnoreConsumed()) {
                                                                 isReleased = true
                                                         }
                                                 }
                                                 // 抬手结算：只有达到档位才执行
-                                                when (mode) {
-                                                        BackspaceSwipeMode.RestoreAll -> {
-                                                                if (service.restoreAllDeletions() > 0) {
-                                                                        service.audioFeedback(SoundEffect.Delete)
-                                                                        service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
-                                                                }
-                                                        }
-                                                        BackspaceSwipeMode.Undo -> {
-                                                                if (service.undoLastDeletion()) {
-                                                                        service.audioFeedback(SoundEffect.Delete)
-                                                                        service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
-                                                                }
-                                                        }
-                                                        else -> Unit
+                                                if (mode == BackspaceSwipeMode.Undo && service.undoLastDeletion()) {
+                                                        service.audioFeedback(SoundEffect.Delete)
+                                                        service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
                                                 }
                                         }
                                         else -> {
-                                                // ── 竖直滑动：保留原有的上滑两档 ──
-                                                var shortArmed: Boolean = false
-                                                var longArmed: Boolean = false
+                                                // ── 竖直滑动：上滑分两层，只看输入框里还有没有东西 ──
+                                                var isArmed: Boolean = false
                                                 var isReleased: Boolean = false
-                                                // 「中途松手取消」：只有收到抬手事件，并且抬手那一刻仍在档位区内才执行。
-                                                // 之前只要曾经进过档位就记住状态，滑回一半松手也会清屏，不符合预期。
+                                                // 「中途松手取消」：只有收到抬手事件，并且抬手那一刻仍在上滑区内才执行
                                                 var completedByRelease: Boolean = false
                                                 var upwardOffsetAtRelease: Float = 0f
                                                 while (isReleased.not()) {
@@ -411,30 +374,21 @@ fun Modifier.backspaceGesture(
                                                         change.consume()
                                                         val upwardOffset: Float = -totalDy
                                                         when {
-                                                                upwardOffset > verticalLongThreshold -> {
-                                                                        if (longArmed.not()) {
-                                                                                longArmed = true
-                                                                                shortArmed = true
-                                                                                state.isArmed = false
-                                                                                state.isClearing = true
+                                                                upwardOffset > verticalThreshold -> {
+                                                                        if (isArmed.not()) {
+                                                                                isArmed = true
+                                                                                // 有内容 = 清文字（可撤销）；没内容 = 清撤销历史（不可恢复）
+                                                                                val hasContent: Boolean = service.hasInputContent()
+                                                                                state.isArmed = hasContent
+                                                                                state.isClearing = hasContent.not()
                                                                                 service.hapticFeedback(view, HapticFeedbackConstants.LONG_PRESS)
                                                                         }
                                                                 }
-                                                                longArmed && upwardOffset < verticalLongThreshold * 0.7f -> {
-                                                                        // 从长滑区退回 → 降级为短滑待命
-                                                                        longArmed = false
-                                                                        state.isClearing = false
-                                                                        state.isArmed = true
-                                                                }
-                                                                shortArmed.not() && upwardOffset > verticalShortThreshold -> {
-                                                                        shortArmed = true
-                                                                        state.isArmed = true
-                                                                        service.hapticFeedback(view, HapticFeedbackConstants.CLOCK_TICK)
-                                                                }
-                                                                shortArmed && longArmed.not() && upwardOffset < verticalShortThreshold * 0.6f -> {
-                                                                        // 退回短滑阈值下方 → 解除待命
-                                                                        shortArmed = false
+                                                                isArmed && upwardOffset < verticalThreshold * 0.6f -> {
+                                                                        // 退回阈值下方 → 解除待命
+                                                                        isArmed = false
                                                                         state.isArmed = false
+                                                                        state.isClearing = false
                                                                 }
                                                         }
                                                         if (change.changedToUpIgnoreConsumed()) {
@@ -444,25 +398,24 @@ fun Modifier.backspaceGesture(
                                                                 break
                                                         }
                                                 }
-                                                // 抬手结算：中途松手、滑回阈值下方松手、下滑、事件超时都不执行任何操作。
-                                                // 清屏档只看抬手瞬间的位移，不看过程中是否曾经进入过档位。
-                                                when {
-                                                        completedByRelease.not() -> Unit
-                                                        upwardOffsetAtRelease > verticalLongThreshold -> {
-                                                                service.audioFeedback(SoundEffect.Delete)
-                                                                service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                                                if (completedByRelease && upwardOffsetAtRelease > verticalThreshold * 0.6f) {
+                                                        service.audioFeedback(SoundEffect.Delete)
+                                                        service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                                                        if (service.hasInputContent()) {
+                                                                // 第一层：清空光标前的内容，整段写进撤销栈
                                                                 service.clearInputField()
-                                                        }
-                                                        upwardOffsetAtRelease > verticalShortThreshold -> {
-                                                                service.audioFeedback(SoundEffect.Delete)
-                                                                service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
-                                                                service.clearBuffer()
+                                                        } else if (service.isClearHistoryOnSecondSwipeEnabled.value) {
+                                                                // 第二层：手上已经没东西可清，再滑才清撤销历史
+                                                                service.clearUndoStack()
                                                         }
                                                 }
                                         }
                                 }
                         }
                 }
+                // 一次手势结束 = 一个段落边界：之后删掉的文字另起一段，
+                // 右滑一次只还回这一段，不会跨段把更早的内容一起拉回来。
+                service.endDeletionSegment()
                 state.reset()
         }
 }

@@ -16,15 +16,14 @@ import androidx.compose.ui.unit.dp
 import org.jyutping.jyutping.presets.PresetColor
 
 /**
- * 档位配色：橙=慢删、红=快删、蓝=撤销、绿=全部恢复。
+ * 档位配色：橙=慢删、红=快删、蓝=撤销（一次一段，没有「全部恢复」档）。
  *
- * 四个颜色在深浅色键盘上都够对比度，所以不做主题分支，避免滑动时颜色跳变。
+ * 三个颜色在深浅色键盘上都够对比度，所以不做主题分支，避免滑动时颜色跳变。
  */
 internal fun backspaceSwipeAccent(mode: BackspaceSwipeMode): Color = when (mode) {
         BackspaceSwipeMode.SlowDelete -> PresetColor.orange
         BackspaceSwipeMode.FastDelete -> PresetColor.red
         BackspaceSwipeMode.Undo -> PresetColor.blue
-        BackspaceSwipeMode.RestoreAll -> PresetColor.green
         BackspaceSwipeMode.Idle -> PresetColor.solidEmphaticLight
 }
 

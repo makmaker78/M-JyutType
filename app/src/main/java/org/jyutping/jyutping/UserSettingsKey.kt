@@ -49,4 +49,16 @@ object UserSettingsKey {
          * 關閉後：六個鍵完全恢復原本的字母輸入邏輯。
          */
         const val ToneShortcutEnabled: String = "tone_shortcut_enabled"
+
+        /** 候選欄功能條是否顯示「簡/繁」切換鍵。關閉後仍可在設置頁切換字形。 */
+        const val ScriptSwitchKeyVisible: String = "script_switch_key_visible"
+
+        /** 默認字形是否為簡體（true 簡體 / false 繁體）。首次安裝與切換後都以此為準。 */
+        const val DefaultSimplifiedPreferred: String = "default_simplified_preferred"
+
+        /** 退格鍵上滑：輸入框已空時再上滑一次是否清空全部撤銷歷史。 */
+        const val ClearHistoryOnSecondSwipe: String = "clear_history_second_swipe"
+
+        /** 清空撤銷歷史時是否給一條輕提示（Toast）。 */
+        const val ShowUndoStackClearedNotice: String = "show_undo_stack_cleared_notice"
 }

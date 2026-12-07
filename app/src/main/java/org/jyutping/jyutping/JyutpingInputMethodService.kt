@@ -15,6 +15,7 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
+import android.widget.Toast
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
@@ -197,26 +198,38 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
 
 
         /**
-         * 退格键深上滑「清空光标前文字」之后进入待命：再单独上滑一次 = 清空历史。
+         * 撤銷歷史的「二次清空」開關。
          *
-         * 这样把「删除」和「坐实删除」拆成两次手势，避免一次深滑就永久丢失内容：
-         * 第一次深滑写历史、可撤回；第二次上滑才把历史清掉，此后删除无法恢复。
+         * 退格鍵上滑是分層的：輸入框裡還有文字 → 第一次上滑清空文字（寫進撤銷棧，右滑可恢復）；
+         * 輸入框已經空了 → 再上滑一次才清空全部撤銷歷史（清回收站，之後無法恢復）。
+         * 分層只看「輸入框有沒有東西」，不用任何計時器，所以不會因為手快手慢而變了行為。
+         * 關掉這個開關後，第二次上滑不會動撤銷歷史。
          */
-        val clearHistoryArmed: MutableStateFlow<Boolean> by lazy { MutableStateFlow(false) }
-        private var clearHistoryArmedUntil: Long = 0L
-
-        /** 深滑清屏后进入待命，6 秒内再次上滑才清历史；超时自动失效，避免隔很久误触。 */
-        fun armClearHistory() {
-                clearHistoryArmedUntil = System.currentTimeMillis() + 6000L
-                clearHistoryArmed.value = true
+        val isClearHistoryOnSecondSwipeEnabled: MutableStateFlow<Boolean> by lazy {
+                MutableStateFlow(sharedPreferences.getBoolean(UserSettingsKey.ClearHistoryOnSecondSwipe, true))
+        }
+        fun updateClearHistoryOnSecondSwipeEnabled(isOn: Boolean) {
+                isClearHistoryOnSecondSwipeEnabled.value = isOn
+                sharedPreferences.edit {
+                        putBoolean(UserSettingsKey.ClearHistoryOnSecondSwipe, isOn)
+                }
         }
 
-        fun isClearHistoryArmed(): Boolean =
-                clearHistoryArmed.value && System.currentTimeMillis() < clearHistoryArmedUntil
+        /** 清空撤銷歷史時要不要提示一句。默認開，但只給一條很輕的 Toast，不擋鍵盤。 */
+        val isUndoStackClearedNoticeEnabled: MutableStateFlow<Boolean> by lazy {
+                MutableStateFlow(sharedPreferences.getBoolean(UserSettingsKey.ShowUndoStackClearedNotice, true))
+        }
+        fun updateUndoStackClearedNoticeEnabled(isOn: Boolean) {
+                isUndoStackClearedNoticeEnabled.value = isOn
+                sharedPreferences.edit {
+                        putBoolean(UserSettingsKey.ShowUndoStackClearedNotice, isOn)
+                }
+        }
 
-        fun disarmClearHistory() {
-                clearHistoryArmed.value = false
-                clearHistoryArmedUntil = 0L
+        /** 輕提示：只用系統 Toast，不做自繪浮層，避免又一次擋在鍵盤上。 */
+        private fun showNotice(text: String) {
+                if (text.isEmpty()) return
+                Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
         }
 
         /**
@@ -259,12 +272,30 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         /**
          * 裸提交：写回文字但**不**写历史。
          *
-         * 专供「撤回一步」把删掉的文字写回光标处使用。若这里也记一条 commit，
-         * 历史栈会变成「删除→恢复(算新提交)」，下一次撤回又把刚恢复的内容退掉，
-         * 出现「越撤越乱 / 一次把整段都恢复」的现象。撤回是不可记录的反向操作。
+         * 专供「撤销」把删掉的文字写回光标处使用。若这里也记一条 commit，
+         * 历史栈会变成「删除→恢复(算新提交)」，下一次撤销又把刚恢复的内容退掉，
+         * 出现「越撤越乱 / 越撤越多」的现象。撤销是不可记录的反向操作。
          */
         private fun commitTextWithoutRecord(text: CharSequence) {
                 currentInputConnection.commitText(text, 1)
+        }
+
+        /**
+         * 把一段对输入框的连续修改包成一次编辑事务。
+         *
+         * 为什么要 beginBatchEdit：撤销/清空这种「一次手势改一大片」的操作，
+         * 如果不打包，宿主应用（尤其 EditText、部分网页编辑器）会把它拆成很多次
+         * 独立编辑，进而和它自己的 undo 历史交叉；打包之后宿主看到的是「一次编辑」，
+         * 我们自己的撤销栈就是唯一权威，不会再出现「按了撤销，宿主又反向撤销一次」。
+         */
+        private inline fun <T> inBatchEdit(block: () -> T): T {
+                val connection: InputConnection = currentInputConnection ?: return block()
+                connection.beginBatchEdit()
+                return try {
+                        block()
+                } finally {
+                        connection.endBatchEdit()
+                }
         }
 
         override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -509,6 +540,35 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 }
         }
 
+        /** 候選欄功能條是否顯示「簡/繁」切換鍵。關掉之後仍可在設置頁切換字形。 */
+        val isScriptSwitchKeyVisible: MutableStateFlow<Boolean> by lazy {
+                MutableStateFlow(sharedPreferences.getBoolean(UserSettingsKey.ScriptSwitchKeyVisible, true))
+        }
+        fun updateScriptSwitchKeyVisible(isOn: Boolean) {
+                isScriptSwitchKeyVisible.value = isOn
+                sharedPreferences.edit {
+                        putBoolean(UserSettingsKey.ScriptSwitchKeyVisible, isOn)
+                }
+        }
+
+        /**
+         * 默認字形是否簡體優先。
+         *
+         * 本版默認簡體：界面繁體的地區（zh-Hant）裝上也是先出簡體字，
+         * 想要繁體再按「簡/繁」或在設置裡切「繁體優先」。
+         */
+        val isSimplifiedPreferred: MutableStateFlow<Boolean> by lazy {
+                MutableStateFlow(sharedPreferences.getBoolean(UserSettingsKey.DefaultSimplifiedPreferred, true))
+        }
+        fun updateSimplifiedPreferred(isOn: Boolean) {
+                isSimplifiedPreferred.value = isOn
+                sharedPreferences.edit {
+                        putBoolean(UserSettingsKey.DefaultSimplifiedPreferred, isOn)
+                }
+                val standard: CharacterStandard = if (isOn) CharacterStandard.Mutilated else preferredTraditionalStandard.value
+                applyCharacterStandard(standard)
+        }
+
         val preferredTraditionalStandard: MutableStateFlow<CharacterStandard> by lazy {
                 val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.TraditionalCharacterStandard, 0)
                 if (savedValue == 0) {
@@ -537,18 +597,32 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 }
         }
         val characterStandard: MutableStateFlow<CharacterStandard> by lazy {
-                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.CharacterScriptVariant, 1)
+                // 默認字形由設置決定（默認簡體），只有用戶自己按過「簡/繁」才沿用上次的選擇
+                val isSimplifiedPreferredSaved: Boolean = sharedPreferences.getBoolean(UserSettingsKey.DefaultSimplifiedPreferred, true)
+                val defaultSavedValue: Int = if (isSimplifiedPreferredSaved) 2 else 1
+                val savedValue: Int = sharedPreferences.getInt(UserSettingsKey.CharacterScriptVariant, defaultSavedValue)
                 val standard: CharacterStandard = if (savedValue == 2) CharacterStandard.Mutilated else preferredTraditionalStandard.value
                 MutableStateFlow(standard)
         }
-        fun toggleCharacterScriptVariant() {
-                val newStandard: CharacterStandard = if (characterStandard.value.isMutilated) preferredTraditionalStandard.value else CharacterStandard.Mutilated
-                characterStandard.value = newStandard
+
+        /** 切換字形並把結果套到空格鍵、換行鍵的顯示上。 */
+        private fun applyCharacterStandard(standard: CharacterStandard) {
+                characterStandard.value = standard
                 updateSpaceKeyForm()
                 updateReturnKeyForm()
-                val value: Int = if (newStandard.isMutilated) 2 else 1
+                val value: Int = if (standard.isMutilated) 2 else 1
                 sharedPreferences.edit {
                         putInt(UserSettingsKey.CharacterScriptVariant, value)
+                }
+        }
+
+        fun toggleCharacterScriptVariant() {
+                val newStandard: CharacterStandard = if (characterStandard.value.isMutilated) preferredTraditionalStandard.value else CharacterStandard.Mutilated
+                applyCharacterStandard(newStandard)
+                // 手動按過之後就記住這一側，「默認字形」也跟着走，免得下次進來又跳回去
+                isSimplifiedPreferred.value = newStandard.isMutilated
+                sharedPreferences.edit {
+                        putBoolean(UserSettingsKey.DefaultSimplifiedPreferred, newStandard.isMutilated)
                 }
         }
 
@@ -1652,10 +1726,17 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         private fun supplementSingleCharacterCandidates(source: List<Candidate>, firstSyllable: String?): List<Candidate> {
                 if (firstSyllable.isNullOrEmpty()) return source
                 val combos: List<KeypadCombo> = combosForSyllable(firstSyllable) ?: return source
-                val extras: List<Candidate> = NineKeyResearcher.spellMatchAnyComplexity(combos = combos, limit = 600)
+                val matched: List<Lexicon> = NineKeyResearcher.spellMatchAnyComplexity(combos = combos, limit = 600)
                         .filter { it.input.length == firstSyllable.length }
                         .filter { JyutpingSyllableTool.firstWithoutTone(it.romanization) == firstSyllable }
-                        .map { Candidate(lexicon = it, commentForm = RomanizationForm.Full, sessionState = candidateState.value) }
+                // 走一遍统一的候选转换：补回来的单字也要跟随「简/繁」设置，
+                // 否则九键里选过读音之后，补出来的字会突然变回繁体。
+                val extras: List<Candidate> = Converter.transformed(
+                        lexicons = matched,
+                        commentForm = RomanizationForm.Full,
+                        charset = characterStandard.value,
+                        sessionState = candidateState.value
+                )
                 if (extras.isEmpty()) return source
                 val existing: Set<Pair<String, String>> = source.map { it.lexicon.text to it.lexicon.romanization }.toSet()
                 val additions: List<Candidate> = extras.filter { (it.lexicon.text to it.lexicon.romanization) !in existing }
@@ -1720,57 +1801,48 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
 
         /**
-         * 退格键「上滑到清空档并松手」执行的操作：**只删光标之前的内容**。
+         * 退格键上滑第一层：**清空光标之前的全部内容，并且把这段内容写进撤销栈**。
          *
-         * 规则（2026-12-06 修正）：
+         * 规则：
          * 1. 光标之后的文字原样保留，不使用全选删除，也不碰 afterCursor；
          * 2. 删除用 deleteSurroundingText(n, 0)，删完光标停在原处 —— 也就是紧挨着保留下来的后半段文字，
          *    视觉上就是「光标位置没动，前面的字没了」；
          * 3. 预编辑中的拼音缓冲一并清掉（它不是已上屏文字）；
-         * 4. 被删掉的前半段整条记入历史栈，右滑单步撤销可以把它们写回光标处。
+         * 4. 被删掉的前半段整条记入撤销栈，作为**独立的一段**，右滑一次就能整段写回。
          *
          * 局限：部分网页/自定义输入框对超长文本读取有限制，极端长文本可能删不完。
          */
         fun clearInputField() {
                 clearBuffer()
-                currentInputConnection.setComposingText(PresetString.EMPTY, 1)
-                currentInputConnection.finishComposingText()
-                val clearingText: String = collectTextBeforeCursor()
-                if (clearingText.isNotEmpty()) {
-                        inputHistory.recordDeletion(clearingText)
+                inputHistory.sealDeletionSegment()
+                inBatchEdit {
+                        currentInputConnection.setComposingText(PresetString.EMPTY, 1)
+                        currentInputConnection.finishComposingText()
+                        val clearingText: String = collectTextBeforeCursor()
+                        if (clearingText.isNotEmpty()) {
+                                inputHistory.recordDeletion(clearingText)
+                        }
+                        // 只删光标之前：光标之后的文字与光标相对位置都保持不变
+                        deleteTextBeforeCursor()
                 }
-                // 只删光标之前：光标之后的文字与光标相对位置都保持不变
-                deleteTextBeforeCursor()
+                // 这一整段到此收口：下一次删除是新的一段
+                inputHistory.sealDeletionSegment()
                 committedLengthStack.clear()
         }
 
         /**
-         * 鍵盤區深上滑：清空光標前已上屏的內容，並且**不可撤回**。
+         * 退格键上滑第二层：输入框本来就是空的，再上滑一次 = **清空撤销历史**。
          *
-         * 與 [clearInputField] 的唯一差別是這裡不寫歷史，還要把撤回棧一併清掉：
-         * 紅色手勢就是「這一段我不要了」，所以撤不回來。淺上滑只清預編輯，
-         * 走的是 [clearBuffer]，兩者互不影響。
+         * 等于「清回收站」：手上已经没有文字可删，再滑就是明确表示
+         * 「之前那些删掉的也不要了」。此后右滑再也恢复不回来。
+         * 只在设置里开启了「二次清空」时才执行，并且可以单独关掉提示。
          */
-        fun clearCommittedTextIrreversibly() {
-                clearBuffer()
-                currentInputConnection.setComposingText(PresetString.EMPTY, 1)
-                currentInputConnection.finishComposingText()
-                deleteTextBeforeCursor()
-                committedLengthStack.clear()
-                inputHistory.clear()
-        }
-
-        /**
-         * 退格键深上滑之后的「第二滑」：**只清空历史，不动输入框里的文字**。
-         *
-         * 深上滑走 [clearInputField]，被清掉的内容已经写进历史、还能下拉撤回；
-         * 用户再次上滑才调用本方法把历史抹掉 —— 此后那些删除再也恢复不了。
-         * 半透明红色气泡明确告知后果，避免误触。
-         */
-        fun clearHistoryOnly() {
+        fun clearUndoStack() {
                 inputHistory.clear()
                 committedLengthStack.clear()
-                clearHistoryArmed.value = false
+                if (isUndoStackClearedNoticeEnabled.value) {
+                        showNotice(getString(R.string.undo_stack_cleared_notice))
+                }
         }
 
         /**
@@ -1904,53 +1976,6 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
 
         /**
-         * 撤回一步（撤回键轻点 / 浅下拉）。
-         *
-         * 语义参照微信：退回「刚才那一步」，不区分那一步是删字还是上屏。
-         * - 上一步是删除 → 把被删的文字写回光标处；
-         * - 上一步是上屏 → 把那一段文字退掉；
-         * - 栈里没有记录 → 也给出提示，让用户看到按键确实响应了。
-         *
-         * 之前的实现只恢复「被删除的文字」，用户打了字直接点撤回永远没反应，
-         * 于是整颗按键看起来是坏的。这里改成按历史步骤逐步回退。
-         *
-         * @return true 表示确实回退了一步。
-         */
-        fun undoLastStep(): Boolean {
-                val record: InputHistoryStack.Record = inputHistory.popLastStep() ?: return false
-                if (record.isDeletion) {
-                        // 裸提交：写回文字但不写历史，绝不产生「恢复又被当成新提交」的记录，
-                        // 更不会把更早删掉的段落一并带回来。
-                        commitTextWithoutRecord(record.text)
-                        disarmClearHistory()
-                        return true
-                }
-                val removed: Boolean = deleteCharactersBeforeCursor(record.text.length)
-                committedLengthStack.removeLastOrNull()
-                disarmClearHistory()
-                return removed
-        }
-
-        /**
-         * 批量撤回（深下拉）：把本次输入产生的所有步骤按「新 → 旧」逐步回退。
-         *
-         * @return 实际回退的步数。
-         */
-        fun undoAllSteps(): Int {
-                // 只恢复「栈顶连续的一段删除」，遇到上屏记录即停：
-                // 绝不跨段把之前删掉的文字一并写回。用裸提交，恢复的内容不写历史。
-                val texts: List<String> = inputHistory.drainRecentDeletions()
-                if (texts.isEmpty()) return 0
-                // texts 是「新 → 旧」；在同一光标处反复插入时后写排左边，
-                // 所以按新→旧写回，最终顺序正好是「旧 → 新」，与原输入一致。
-                for (text in texts) {
-                        commitTextWithoutRecord(text)
-                }
-                disarmClearHistory()
-                return texts.size
-        }
-
-        /**
          * 删掉光标前的 [length] 个码元。
          *
          * 先读光标前文字再 deleteSurroundingText；读不到（少数网页、自定义输入框）
@@ -1972,29 +1997,45 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
 
         /**
-         * 单步撤销：把最近一次删掉的文字写回光标处。
+         * 右滑撤销：把**最近一段**被删掉的文字写回光标处，一次只还一段。
          *
-         * @return true 表示恢复了内容；false 表示没有可恢复的记录。
+         * 关键点：
+         * 1. 只弹栈顶那一段，绝不批量、绝不跨段。删第一段 → 上屏第二段 → 删第二段之后，
+         *    右滑一次只恢复第二段；再滑一次才轮到第一段，符合「逐条恢复」。
+         * 2. 写回用裸提交（[commitTextWithoutRecord]）：恢复不是新输入，
+         *    如果记进历史，下一次撤销会把刚恢复的内容再退掉，表现为「越撤越多」。
+         * 3. 整个过程包在一次编辑事务里，宿主应用看到的是一次编辑，
+         *    不会触发它自己的 undo 再反向改一次。
+         *
+         * @return true 表示恢复了一段内容；false 表示没有可恢复的记录。
          */
         fun undoLastDeletion(): Boolean {
                 val record: InputHistoryStack.Record = inputHistory.undoLastDeletion() ?: return false
-                commitTextAndRecord(record.text)
+                inBatchEdit {
+                        commitTextWithoutRecord(record.text)
+                }
                 return true
         }
 
         /**
-         * 恢复全部：把历史栈里所有被删掉的文字按原顺序写回光标处。
+         * 手势结束 / 切换输入框时的段落收口。
          *
-         * 顺序说明：栈里是「新 → 旧」，在同一光标位置依次插入时后插入的会排在右边，
-         * 因此按「新 → 旧」插入正好还原成原文顺序。
-         *
-         * @return 恢复的记录条数，0 表示没有可恢复的内容。
+         * 撤销栈按「一次删除动作」分段：动作之间必须收口，否则第二次删除会被并进
+         * 上一段，右滑一次就把两段一起恢复——这正是之前「一次撤两段」的根因。
          */
-        fun restoreAllDeletions(): Int {
-                val deletions: List<String> = inputHistory.drainDeletions()
-                if (deletions.isEmpty()) return 0
-                deletions.forEach { commitTextAndRecord(it) }
-                return deletions.size
+        fun endDeletionSegment() {
+                inputHistory.sealDeletionSegment()
+        }
+
+        /**
+         * 输入框当前还有没有东西可清：预编辑拼音或光标前的已上屏文字。
+         *
+         * 退格键上滑靠它分层：有内容 → 清内容；没内容 → 才升级为清空撤销历史。
+         */
+        fun hasInputContent(): Boolean {
+                if (isBuffering.value) return true
+                val connection: InputConnection = currentInputConnection ?: return false
+                return connection.getTextBeforeCursor(1, 0).isNullOrEmpty().not()
         }
 
         fun forwardDelete() {

@@ -133,6 +133,10 @@ fun SettingsScreen(height: Dp) {
         val isWifiOnlyLexiconUpdateOn by context.isWifiOnlyLexiconUpdateOn.collectAsState()
         val backspaceSwipeSensitivity by context.backspaceSwipeSensitivity.collectAsState()
         val isToneShortcutOn by context.toneShortcutEnabled.collectAsState()
+        val isScriptSwitchKeyVisible by context.isScriptSwitchKeyVisible.collectAsState()
+        val isSimplifiedPreferred by context.isSimplifiedPreferred.collectAsState()
+        val isClearHistoryOnSecondSwipe by context.isClearHistoryOnSecondSwipeEnabled.collectAsState()
+        val isUndoStackClearedNoticeOn by context.isUndoStackClearedNoticeEnabled.collectAsState()
         val isTransferringMemory by InputMemoryHelper.shared(context).isTransferring.collectAsState()
         var isTryingToClearInputMemory by remember { mutableStateOf(false) }
         var page by remember { mutableStateOf(SettingsPage.Main) }
@@ -455,6 +459,83 @@ fun SettingsScreen(height: Dp) {
                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
                                                 )
                                         }
+                                }
+                        }
+                        item {
+                                SettingsSection(title = stringResource(id = R.string.settings_section_character_script), tint = tintColor, backColor = backColor) {
+                                        SettingsChoiceRow(
+                                                title = stringResource(id = R.string.keyboard_settings_default_script_title),
+                                                options = listOf(
+                                                        stringResource(id = R.string.keyboard_settings_default_script_simplified),
+                                                        stringResource(id = R.string.keyboard_settings_default_script_traditional)
+                                                ),
+                                                selectedIndex = if (isSimplifiedPreferred) 0 else 1,
+                                                tint = tintColor,
+                                                view = view,
+                                                context = context
+                                        ) { index ->
+                                                context.updateSimplifiedPreferred(index == 0)
+                                        }
+                                        SettingsDivider(isDarkMode, isHighContrastPreferred)
+                                        SettingsSwitchRow(
+                                                title = stringResource(id = R.string.keyboard_settings_script_switch_visible_title),
+                                                icon = Icons.Outlined.Keyboard,
+                                                tint = tintColor,
+                                                iconContainerColor = iconContainerColor,
+                                                accentColor = accentColor,
+                                                checked = isScriptSwitchKeyVisible
+                                        ) {
+                                                context.audioFeedback(SoundEffect.Click)
+                                                view.performHapticFeedback(if (it) onHaptic else offHaptic)
+                                                context.updateScriptSwitchKeyVisible(it)
+                                        }
+                                        Text(
+                                                text = stringResource(id = R.string.keyboard_settings_default_script_subtitle),
+                                                color = tintColor.copy(alpha = 0.6f),
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                        )
+                                }
+                        }
+                        item {
+                                SettingsSection(title = stringResource(id = R.string.settings_section_undo_clear), tint = tintColor, backColor = backColor) {
+                                        SettingsSwitchRow(
+                                                title = stringResource(id = R.string.keyboard_settings_clear_history_second_swipe_title),
+                                                icon = Icons.Outlined.Keyboard,
+                                                tint = tintColor,
+                                                iconContainerColor = iconContainerColor,
+                                                accentColor = accentColor,
+                                                checked = isClearHistoryOnSecondSwipe
+                                        ) {
+                                                context.audioFeedback(SoundEffect.Click)
+                                                view.performHapticFeedback(if (it) onHaptic else offHaptic)
+                                                context.updateClearHistoryOnSecondSwipeEnabled(it)
+                                        }
+                                        SettingsDivider(isDarkMode, isHighContrastPreferred)
+                                        SettingsSwitchRow(
+                                                title = stringResource(id = R.string.keyboard_settings_undo_cleared_notice_title),
+                                                icon = Icons.Outlined.Keyboard,
+                                                tint = tintColor,
+                                                iconContainerColor = iconContainerColor,
+                                                accentColor = accentColor,
+                                                checked = isUndoStackClearedNoticeOn
+                                        ) {
+                                                context.audioFeedback(SoundEffect.Click)
+                                                view.performHapticFeedback(if (it) onHaptic else offHaptic)
+                                                context.updateUndoStackClearedNoticeEnabled(it)
+                                        }
+                                        Text(
+                                                text = stringResource(id = R.string.keyboard_settings_clear_history_second_swipe_subtitle),
+                                                color = tintColor.copy(alpha = 0.6f),
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                        )
+                                        Text(
+                                                text = stringResource(id = R.string.keyboard_settings_undo_cleared_notice_subtitle),
+                                                color = tintColor.copy(alpha = 0.6f),
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                        )
                                 }
                         }
                         item {
