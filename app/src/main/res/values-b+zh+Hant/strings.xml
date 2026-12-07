@@ -205,7 +205,7 @@
     <string name="about_changelog_heading">關於這個版本</string>
     <string name="about_update_heading">相對原版改了什麼</string>
     <string name="about_update_subtitle">基於 yuetyam 開源粵拼輸入法 0.68.0 的二次修改</string>
-    <string name="about_update_body">設置頁：\n首頁按「鍵盤、輸入、候選與詞庫、關於」分類，二級頁改用分組卡片，替代原來的一條長列表。\n\n退格手勢：\n輕點刪一字、長按連刪、左滑慢刪或快刪、右滑撤銷、上滑清空。\n\n刪除可撤銷：\n每次刪除動作單獨記一段，右滑一次只還一段；輸入框已空時再上滑，才清空撤銷記錄。\n\n四套輸入方案：\n26 鍵、26 鍵三拼、粵拼九鍵，新增「九鍵反查」，保留原版左上角 R / V / X / Q。\n\nAA 鍵：\naa 是粵語裡最常用的長元音韻腹。九鍵左上角由反查改為 AA，按一下直接打出 aa 兩個字母，打字少按很多次。\n\n聲調快捷：\n九鍵長按 AA、ABC、DEF、GHI、JKL、MNO，為當前音節定 1–6 聲。\n\n讀音篩選：\n更多頁點讀音臨時篩選，選字即恢復；九鍵按音選字後不再漏單字。\n\n詞庫：\n擴至 216,839 條，支持在線更新；新增獨立「換行」鍵。</string>
+    <string name="about_update_body">設置頁：\n首頁按「鍵盤、輸入、候選與詞庫、關於」分類，二級頁改用分組卡片，替代原來的一條長列表。\n\n退格手勢：\n輕點刪一字、長按連刪、左滑慢刪或快刪、右滑撤銷、上滑清空。\n\n刪除可撤銷：\n每次刪除動作單獨記一段，右滑一次只還一段；輸入框已空時再上滑，才清空撤銷記錄。\n\n新增九鍵輸入：\n在原有方案之外新增一套效率更高的九鍵輸入法，左上角改為 AA，按一下直接打出 aa 兩個字母。\n\n123 與符號鍵：\n短按進數字頁，長按進符號頁；數字頁的等號、加號換成換行鍵，避免誤觸。\n\n聲調快捷：\n九鍵長按 AA、ABC、DEF、GHI、JKL、MNO，為當前音節定 1–6 聲。\n\n讀音篩選：\n更多頁點讀音臨時篩選，選字即恢復；九鍵按音選字後不再漏單字。\n\n詞庫：\n擴至 216,839 條，支持在線更新。</string>
     <string name="about_app_heading">關於本應用</string>
     <string name="about_app_subtitle">原項目、協議與致謝</string>
     <string name="about_app_body">基於 yuetyam 開源的粵拼輸入法（v0.68.0，CC0-1.0）二次開發，本版為個人定製版，與原作者無隸屬關係。\n\n粵語詞庫來自 rime-cantonese（CC BY 4.0）與 Unicode Unihan，版權歸各詞表作者所有。源代碼沿用原項目協議公開。</string>
