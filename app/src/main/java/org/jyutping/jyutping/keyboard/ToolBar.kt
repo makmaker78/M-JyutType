@@ -32,9 +32,11 @@ import org.jyutping.jyutping.models.KeyboardForm
 
 @Composable
 fun ToolBar() {
-        val inputMethodModeSwitchWidth = 64.dp
-        val buttonSize = 48.dp
-        val iconSize = 22.dp
+        // 工具列一行要放 8 個元素（含新增的撤回鍵），尺寸統一收一檔，
+        // 讓小屏也不擁擠；24dp 的圖標與 40dp 的觸控區仍是舒適區間。
+        val inputMethodModeSwitchWidth = 56.dp
+        val buttonSize = 40.dp
+        val iconSize = 20.dp
         val interactionSource = remember { MutableInteractionSource() }
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
@@ -116,6 +118,22 @@ fun ToolBar() {
                                 imageVector = ImageVector.vectorResource(id = R.drawable.button_editing),
                                 contentDescription = null,
                                 modifier = Modifier.size(26.dp),
+                                tint = if (isDarkMode) Color.White else Color.Black
+                        )
+                }
+                // 撤回鍵：輕點撤一步；下拉淺檔再撤一步、深檔批量撤回（綠色浮標）。
+                // 刪除類手勢放在鍵盤區（上滑），恢復類放在這一格（下拉），
+                // 方向與顏色都對應直覺：往上走是丟掉，往下拉是撿回來。
+                Box(
+                        modifier = Modifier
+                                .size(buttonSize)
+                                .undoDownSwipe(context, view),
+                        contentAlignment = Alignment.Center
+                ) {
+                        Icon(
+                                imageVector = ImageVector.vectorResource(id = R.drawable.icon_undo),
+                                contentDescription = null,
+                                modifier = Modifier.size(iconSize),
                                 tint = if (isDarkMode) Color.White else Color.Black
                         )
                 }

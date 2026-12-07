@@ -15,6 +15,18 @@
     <string name="tts_notice_row1">應用程式使用嘅係，系統提供嘅文字轉語音朗讀（TTS）功能。</string>
     <string name="tts_notice_row2">如果文字、粵拼音節右邊嘅喇叭掣係灰色嘅，撳咗冇反應，可能係因爲系統缺少粵語語音引擎。</string>
     <string name="tts_notice_row3">用戶可以自行安裝語音引擎解決。推薦 Google TTS 語音引擎。具體可參閱：</string>
+    <string name="guide_pinyin_reverse_lookup_heading">用普通話拼音反查粵拼</string>
+    <string name="guide_pinyin_reverse_lookup_body">以 r 開始，再輸入普通話拼音，例如 rlin → 林。</string>
+    <string name="guide_cangjie_reverse_lookup_heading">用倉頡／速成反查粵拼</string>
+    <string name="guide_cangjie_reverse_lookup_body">以 v 開始，再輸入倉頡或速成碼，例如 vdd → 林。</string>
+    <string name="guide_cangjie_reverse_lookup_note">鍵盤設置介面可以揀倉頡、速成版本。</string>
+    <string name="guide_stroke_reverse_lookup_heading">用筆畫輸入反查粵拼</string>
+    <string name="guide_stroke_reverse_lookup_body">以 x 開始，再輸入筆畫碼，例如 xwsad → 木。</string>
+    <string name="guide_structure_reverse_lookup_heading">用拆字輸入反查粵拼</string>
+    <string name="guide_structure_reverse_lookup_body">拆字例如【林 = 木, 木】，以 q 開始，再輸入兩個字嘅粵拼: qmukmuk → 林。</string>
+    <string name="guide_layouts_heading">四套输入方案</string>
+    <string name="guide_layouts_body">26 键：全键盘直接打粤拼&#10;26 键三拼：每字最多三码&#10;粤拼九键：九宫格按字母分组&#10;九键反查：左上角 R / V / X / Q 反查</string>
+    <string name="guide_layouts_note">在工具栏的键盘图标里切换方案，选中后自动回到输入界面</string>
     <string name="guide_abbreviated_input_heading">簡拼</string>
     <string name="guide_abbreviated_input_row1">首字母簡拼，例如 nh → 你好。</string>
     <string name="guide_abbreviated_input_row2">部分簡拼，例如 nhou / neih → 你好。</string>
@@ -97,6 +109,7 @@
     <string name="keyboard_settings_traditional_character_standard_footer">舊字形選項會用到罕見字符，可能兼容性較差。謹慎使用。</string>
     <string name="keyboard_settings_stroke_layout_switch_title">使用九宮格筆畫鍵盤</string>
     <string name="keyboard_settings_cangjie_variant_cangjie5">倉頡五代</string>
+    <string name="keyboard_settings_cangjie_variant_header">仓颉 / 速成变体</string>
     <string name="keyboard_settings_cangjie_variant_cangjie3">倉頡三代</string>
     <string name="keyboard_settings_cangjie_variant_quick5">速成五代</string>
     <string name="keyboard_settings_cangjie_variant_quick3">速成三代</string>
@@ -109,7 +122,9 @@
     <string name="keyboard_settings_clear_input_memory_cancel">取消</string>
     <string name="keyboard_layout_layout_qwerty">26 鍵</string>
     <string name="keyboard_layout_layout_triple_stroke">26 鍵三拼</string>
-    <string name="keyboard_layout_layout_nine_key">9 鍵</string>
+    <string name="keyboard_layout_layout_nine_key">粤拼九键</string>
+    <string name="keyboard_layout_layout_nine_key_reverse">九键反查</string>
+    <string name="keyboard_return_confirm">确认</string>
     <string name="editing_panel_key_back">返回</string>
     <string name="editing_panel_key_backspace">刪除</string>
     <string name="editing_panel_key_forward_delete">向右刪除</string>

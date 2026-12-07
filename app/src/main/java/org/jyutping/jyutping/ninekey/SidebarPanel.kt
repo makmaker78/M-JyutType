@@ -77,7 +77,9 @@ fun SidebarPanel(unitHeight: Dp, modifier: Modifier) {
         ) {
                 itemsIndexed(
                         items = entries,
-                        key = { index, _ -> (candidateState * 1000L + index) }
+                        // 用讀音文本作 key。原先用 (candidateState * 1000 + index)，
+                        // 候選一變整列就重建，配合舊的原地排序會讓點擊落空、要點兩次。
+                        key = { _, entry -> entry.text }
                 ) { index, entry ->
                         Box(
                                 modifier = Modifier

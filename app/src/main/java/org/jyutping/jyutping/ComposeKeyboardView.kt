@@ -5,11 +5,14 @@ import android.content.res.Configuration
 import android.os.Build
 import androidx.annotation.DeprecatedSinceApi
 import androidx.annotation.RequiresApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -34,7 +37,9 @@ import org.jyutping.jyutping.keyboard.NumericKeyboard
 import org.jyutping.jyutping.keyboard.PhysicalKeyboardCandidateBar
 import org.jyutping.jyutping.keyboard.SettingsScreen
 import org.jyutping.jyutping.keyboard.SymbolicKeyboard
+import org.jyutping.jyutping.keyboard.SwipeActionOverlay
 import org.jyutping.jyutping.keyboard.TripleStrokeKeyboard
+import org.jyutping.jyutping.keyboard.keyboardUpSwipe
 import org.jyutping.jyutping.models.CompositionType
 import org.jyutping.jyutping.models.InputMethodMode
 import org.jyutping.jyutping.models.KeyboardForm
@@ -102,6 +107,27 @@ class ComposeKeyboardView(context: Context) : AbstractComposeView(context) {
                 val compositionType by ctx.compositionType.collectAsState()
                 val inputMethodMode by ctx.inputMethodMode.collectAsState()
                 val keyOffset by ctx.keyHeightOffset.collectAsState()
+                // 手勢只掛在正常輸入鍵盤上：展開候選頁、設定頁、方案選擇頁等自身要上下滾動，
+                // 掛上去會把 LazyColumn 的滾動搶走。
+                //
+                // 容器必須用 fillMaxWidth()（而非 fillMaxSize()）：輸入法窗口高度由內容決定，
+                // 寫成 fillMaxSize 會把鍵盤撐到整屏，內容只佔上面幾行、下面留一大片空白。
+                // 浮標層用 matchParentSize()，只對齊父層大小、不參與測量，不會反向撐高。
+                val isSwipeEnabled: Boolean = when (keyboardForm) {
+                        KeyboardForm.CandidateBoard,
+                        KeyboardForm.DetailInspecting,
+                        KeyboardForm.Settings,
+                        KeyboardForm.LayoutPicker,
+                        KeyboardForm.EmojiBoard,
+                        KeyboardForm.EditingPanel -> false
+                        else -> true
+                }
+                val keyboardRootModifier: Modifier = if (isSwipeEnabled) {
+                        Modifier.fillMaxWidth().keyboardUpSwipe(ctx, LocalView.current)
+                } else {
+                        Modifier.fillMaxWidth()
+                }
+                Box(modifier = keyboardRootModifier) {
                 when (keyboardForm) {
                         KeyboardForm.Primary -> when (inputMethodMode) {
                                 // 26 键与三拼一行排 10 个键，单独放宽按键样式；九键、数字、符号键盘不在此作用域内
@@ -116,7 +142,7 @@ class ComposeKeyboardView(context: Context) : AbstractComposeView(context) {
                                                 KeyboardLayout.TripleStroke -> CompositionLocalProvider(LocalWideKeyStyle provides true) {
                                                         TripleStrokeKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
                                                 }
-                                                KeyboardLayout.NineKey -> NineKeyKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
+                                                KeyboardLayout.NineKey, KeyboardLayout.NineKeyReverse -> NineKeyKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
                                         }
                                         CompositionType.Pinyin -> CompositionLocalProvider(LocalWideKeyStyle provides true) {
                                                 CantoneseKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
@@ -141,6 +167,8 @@ class ComposeKeyboardView(context: Context) : AbstractComposeView(context) {
                         KeyboardForm.LayoutPicker -> CompactTheme { LayoutPickerScreen(height = keyboardHeight(keyOffset, needsNumberRow)) }
                         KeyboardForm.EmojiBoard -> EmojiBoard(height = keyboardHeight(keyOffset, needsNumberRow))
                         KeyboardForm.EditingPanel -> EditingPanel(height = keyboardHeight(keyOffset, needsNumberRow))
+                }
+                        Box(modifier = Modifier.matchParentSize()) { SwipeActionOverlay() }
                 }
         }
 

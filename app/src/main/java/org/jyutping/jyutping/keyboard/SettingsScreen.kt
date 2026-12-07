@@ -79,6 +79,7 @@ import kotlinx.coroutines.launch
 import org.jyutping.jyutping.BuildConfig
 import org.jyutping.jyutping.CharacterStandard
 import org.jyutping.jyutping.JyutpingInputMethodService
+import org.jyutping.jyutping.cangjie.CangjieVariant
 import org.jyutping.jyutping.R
 import org.jyutping.jyutping.extensions.negative
 import org.jyutping.jyutping.feedback.SoundEffect
@@ -109,6 +110,8 @@ fun SettingsScreen(height: Dp) {
         val isAudioFeedbackOn by context.isAudioFeedbackOn.collectAsState()
         val isHapticFeedbackOn by context.isHapticFeedbackOn.collectAsState()
         val useDedicatedNumberPad by context.useDedicatedNumberPad.collectAsState()
+        val useDedicatedStrokeLayout by context.useDedicatedStrokeLayout.collectAsState()
+        val cangjieVariant by context.cangjieVariant.collectAsState()
         val needsNumberRow by context.needsNumberRow.collectAsState()
         val showLowercaseKeys by context.showLowercaseKeys.collectAsState()
         val previewKeyText by context.previewKeyText.collectAsState()
@@ -271,6 +274,51 @@ fun SettingsScreen(height: Dp) {
                                         ) {
                                                 context.audioFeedback(SoundEffect.Click)
                                                 context.updateHapticFeedback(it)
+                                        }
+                                }
+                        }
+                        item {
+                                SettingsSection(title = stringResource(id = R.string.settings_section_reverse_lookup), tint = tintColor, backColor = backColor) {
+                                        // 筆畫反查鍵盤形態：關 = 26 鍵筆畫，開 = 九宮格筆畫。
+                                        SettingsSwitchRow(
+                                                title = stringResource(id = R.string.keyboard_settings_stroke_layout_switch_title),
+                                                icon = Icons.Outlined.Keyboard,
+                                                tint = tintColor,
+                                                iconContainerColor = iconContainerColor,
+                                                accentColor = accentColor,
+                                                checked = useDedicatedStrokeLayout
+                                        ) {
+                                                view.performHapticFeedback(if (it) onHaptic else offHaptic)
+                                                context.audioFeedback(SoundEffect.Click)
+                                                context.updateDedicatedStrokeLayoutUsage(it)
+                                        }
+                                        SettingsDivider(isDarkMode, isHighContrastPreferred)
+                                        // 倉頡 / 速成變體：四選一，決定按 V 反查時走哪張表。
+                                        SettingsChoiceRow(
+                                                title = stringResource(id = R.string.keyboard_settings_cangjie_variant_header),
+                                                options = listOf(
+                                                        stringResource(id = R.string.keyboard_settings_cangjie_variant_cangjie5),
+                                                        stringResource(id = R.string.keyboard_settings_cangjie_variant_cangjie3),
+                                                        stringResource(id = R.string.keyboard_settings_cangjie_variant_quick5),
+                                                        stringResource(id = R.string.keyboard_settings_cangjie_variant_quick3)
+                                                ),
+                                                selectedIndex = when (cangjieVariant) {
+                                                        CangjieVariant.Cangjie5 -> 0
+                                                        CangjieVariant.Cangjie3 -> 1
+                                                        CangjieVariant.Quick5 -> 2
+                                                        CangjieVariant.Quick3 -> 3
+                                                },
+                                                tint = tintColor,
+                                                view = view,
+                                                context = context
+                                        ) { index ->
+                                                val variant: CangjieVariant = when (index) {
+                                                        0 -> CangjieVariant.Cangjie5
+                                                        1 -> CangjieVariant.Cangjie3
+                                                        2 -> CangjieVariant.Quick5
+                                                        else -> CangjieVariant.Quick3
+                                                }
+                                                context.updateCangjieVariant(variant)
                                         }
                                 }
                         }

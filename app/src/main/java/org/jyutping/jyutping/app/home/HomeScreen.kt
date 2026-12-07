@@ -278,8 +278,40 @@ fun HomeScreen(navController: NavHostController) {
                                         subContent = stringResource(id = R.string.guide_abbreviated_input_row2)
                                 )
                         }
-                        // 本版已移除 R/V/X/Q 反查功能，对应介绍卡不再展示。
-                        // 笔画码表卡（下方 ＊）保留：笔画键盘作为普通输入仍可用。
+                        item {
+                                TextCard(
+                                        indicator = "1",
+                                        indicatorColor = AppleColor.green,
+                                        heading = stringResource(id = R.string.guide_layouts_heading),
+                                        content = stringResource(id = R.string.guide_layouts_body),
+                                        subContent = stringResource(id = R.string.guide_layouts_note)
+                                )
+                        }
+                        item {
+                                TextCard(
+                                        indicator = "R",
+                                        indicatorColor = AppleColor.red,
+                                        heading = stringResource(id = R.string.guide_pinyin_reverse_lookup_heading),
+                                        content = stringResource(id = R.string.guide_pinyin_reverse_lookup_body)
+                                )
+                        }
+                        item {
+                                TextCard(
+                                        indicator = "V",
+                                        indicatorColor = AppleColor.blue,
+                                        heading = stringResource(id = R.string.guide_cangjie_reverse_lookup_heading),
+                                        content = stringResource(id = R.string.guide_cangjie_reverse_lookup_body),
+                                        subContent = stringResource(id = R.string.guide_cangjie_reverse_lookup_note)
+                                )
+                        }
+                        item {
+                                TextCard(
+                                        indicator = "X",
+                                        indicatorColor = AppleColor.purple,
+                                        heading = stringResource(id = R.string.guide_stroke_reverse_lookup_heading),
+                                        content = stringResource(id = R.string.guide_stroke_reverse_lookup_body)
+                                )
+                        }
                         item {
                                 TextCard(
                                         indicator = "＊",
@@ -287,6 +319,14 @@ fun HomeScreen(navController: NavHostController) {
                                         heading = stringResource(id = R.string.guide_stroke_reverse_lookup_examples),
                                         content = "w = 橫(waang)\ns = 豎(syu)\na = 撇\nd = 點(dim)\nz = 折(zit)",
                                         shouldMonospaceContent = true
+                                )
+                        }
+                        item {
+                                TextCard(
+                                        indicator = "Q",
+                                        indicatorColor = AppleColor.indigo,
+                                        heading = stringResource(id = R.string.guide_structure_reverse_lookup_heading),
+                                        content = stringResource(id = R.string.guide_structure_reverse_lookup_body)
                                 )
                         }
                         item {

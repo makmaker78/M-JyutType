@@ -27,7 +27,12 @@ object NineKeyResearcher {
                 return (combos.size downTo 1).flatMap { number ->
                         if (isActive().negative) return@flatMap emptyList<Lexicon>()
                         if (number > Researcher.MAX_CHAR_COUNT) return@flatMap emptyList<Lexicon>()
-                        anchorsMatch(combos = combos.take(number), limit = limit)
+                        val head: List<KeypadCombo> = combos.take(number)
+                        // 同時查「首字母錨點」與「完整拼碼」。只查錨點時，同首字母的字詞
+                        // 多的時候單字會被擠出默認上限（例如 wan 查不到「云」）。
+                        val byAnchors: List<Lexicon> = anchorsMatch(combos = head, limit = limit)
+                        val bySpell: List<Lexicon> = spellMatchAnyComplexity(combos = head, limit = limit)
+                        (byAnchors + bySpell).distinct()
                 }
         }
 
@@ -86,7 +91,9 @@ object NineKeyResearcher {
                 val charCount: Long = combos.size.toLong()
                 if (charCount > Researcher.MAX_CHAR_COUNT) return emptyList()
                 val anchorsCode: Long = combos.decimalCombinedCode
-                val limitValue: Long = limit?.toLong() ?: 80L
+                // 默認上限從 80 放寬到 300：粵拼同首字母的字很多，
+                // 80 條會把常用單字（如 wan → 云）擠出列表。
+                val limitValue: Long = limit?.toLong() ?: 300L
                 val items: MutableList<Lexicon> = mutableListOf()
                 val command: String = "SELECT rowid, word, romanization FROM lexicon_core WHERE anchors_9key = $anchorsCode AND char_count = $charCount ORDER BY rowid LIMIT $limitValue;"
                 Elephant.sharedDatabase.rawQuery(command, null).use { cursor ->
@@ -106,7 +113,7 @@ object NineKeyResearcher {
         fun spellMatch(combos: List<KeypadCombo>, complexity: Long, input: String? = null, mark: String? = null, limit: Int? = null): List<Lexicon> {
                 val code: Long = combos.decimalCombinedCode
                 val complexityValue: Long = complexity
-                val limitValue: Long = limit?.toLong() ?: 200L
+                val limitValue: Long = limit?.toLong() ?: 800L
                 val items: MutableList<Lexicon> = mutableListOf()
                 val command: String = "SELECT rowid, word, romanization FROM lexicon_core WHERE spell_9key = $code AND complexity = $complexityValue ORDER BY rowid LIMIT $limitValue;"
                 Elephant.sharedDatabase.rawQuery(command, null).use { cursor ->
@@ -123,10 +130,38 @@ object NineKeyResearcher {
                 return items
         }
 
+        /**
+         * 按完整九鍵拼碼查詢，不限 complexity。
+         *
+         * 單字的 anchors_9key 只存「首字母」碼（云 wan4 → 9），所以按首字母查會落進
+         * 幾千條的大池子裡，被上限截斷就丟字（wan 開頭單字 5891 個，云 排第 201）。
+         * 而 spell_9key 存的是完整拼碼（云 → 926），與輸入 wan 的碼 926 精確相等，
+         * 結果集只有幾百條，既快又不丟字。這是修復「選音後候選變少」的關鍵。
+         */
+        fun spellMatchAnyComplexity(combos: List<KeypadCombo>, limit: Int? = null): List<Lexicon> {
+                if (combos.isEmpty()) return emptyList()
+                val code: Long = combos.decimalCombinedCode
+                val limitValue: Long = limit?.toLong() ?: -1L
+                val items: MutableList<Lexicon> = mutableListOf()
+                val command: String = "SELECT rowid, word, romanization FROM lexicon_core WHERE spell_9key = $code ORDER BY rowid LIMIT $limitValue;"
+                Elephant.sharedDatabase.rawQuery(command, null).use { cursor ->
+                        while (cursor.moveToNext()) {
+                                val number = cursor.getInt(0)
+                                val word = cursor.getString(1)
+                                val romanization = cursor.getString(2)
+                                val markText: String = romanization.strippedTones()
+                                val inputText: String = markText.filterNot { it.isSpace }
+                                val instance = Lexicon(text = word, romanization = romanization, input = inputText, mark = markText, number = number)
+                                items.add(instance)
+                        }
+                }
+                return items
+        }
+
         fun serialMatch(keys: List<VirtualInputKey>, complexity: Long, input: String? = null, mark: String? = null, limit: Int? = null): List<Lexicon> {
                 val spell: Long = keys.conjoinedCode
                 val complexityValue: Long = complexity
-                val limitValue: Long = limit?.toLong() ?: 200L
+                val limitValue: Long = limit?.toLong() ?: 800L
                 val items: MutableList<Lexicon> = mutableListOf()
                 val command: String = "SELECT rowid, word, romanization FROM lexicon_core WHERE spell = $spell AND complexity = $complexityValue ORDER BY rowid LIMIT $limitValue;"
                 Elephant.sharedDatabase.rawQuery(command, null).use { cursor ->

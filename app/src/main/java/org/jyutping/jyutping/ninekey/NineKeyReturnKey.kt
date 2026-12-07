@@ -25,8 +25,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.jyutping.jyutping.JyutpingInputMethodService
 import org.jyutping.jyutping.R
 import org.jyutping.jyutping.feedback.SoundEffect
@@ -34,7 +36,7 @@ import org.jyutping.jyutping.presets.PresetConstant
 import org.jyutping.jyutping.utilities.ToolBox
 
 @Composable
-fun NineKeyReturnKey(modifier: Modifier) {
+fun NineKeyReturnKey(modifier: Modifier, large: Boolean = false) {
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val isDarkMode by context.isDarkMode.collectAsState()
@@ -43,6 +45,9 @@ fun NineKeyReturnKey(modifier: Modifier) {
         var isPressing by remember { mutableStateOf(false) }
         val keyShape = RoundedCornerShape(PresetConstant.largeKeyCornerRadius.dp)
         val density = LocalDensity.current
+        // 放大態（佔右下兩格）固定顯示「確認」：這一格足夠大，
+        // 不再需要跟著輸入框的 IME action 換文案或圖示，一眼就能認出是提交鍵。
+        val displayText: String? = if (large) stringResource(id = R.string.keyboard_return_confirm) else keyText
         Box(
                 modifier = modifier
                         .pointerInput(Unit) {
@@ -73,7 +78,7 @@ fun NineKeyReturnKey(modifier: Modifier) {
                         ),
                 contentAlignment = Alignment.Center
         ) {
-                if (keyText == null) {
+                if (displayText == null) {
                         Icon(
                                 imageVector = ImageVector.vectorResource(id = R.drawable.key_return),
                                 contentDescription = null,
@@ -82,9 +87,9 @@ fun NineKeyReturnKey(modifier: Modifier) {
                         )
                 } else {
                         Text(
-                                text = keyText ?: "return",
+                                text = displayText ?: "return",
                                 color = if (isDarkMode) Color.White else Color.Black,
-                                fontSize = with(density) { 15.dp.toSp() },
+                                fontSize = if (large) 18.sp else with(density) { 15.dp.toSp() },
                         )
                 }
         }

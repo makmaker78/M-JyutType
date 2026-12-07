@@ -38,16 +38,13 @@ fun CantoneseBottomKeyRow(transform: KeyboardForm, height: Dp, showNewLineKey: B
                 3 -> 4f
                 else -> 4f
         }
-        // 与 ABCBottomKeyRow 相同的权重分配：加换行键后底排总宽度不变，字母行不受影响。
-        val newlineKeyWeight: Float = if (enabledBottomKeyCount == 3) 1.25f else 1.5f
-        val adjustedEdgeWeight: Float = if (showNewLineKey) edgeBottomKeyWeight - 0.25f else edgeBottomKeyWeight
-        val adjustedSpaceWeight: Float = if (showNewLineKey) spaceKeyWeight - 1f else spaceKeyWeight
+        // 換行鍵直接取代右符號鍵的位置，底排權重完全沿用原版，不做任何加減。
         Row(
                 modifier = Modifier
                         .height(height)
                         .fillMaxWidth()
         ) {
-                TransformKey(destination = transform, modifier = Modifier.weight(adjustedEdgeWeight))
+                TransformKey(destination = transform, modifier = Modifier.weight(edgeBottomKeyWeight))
                 if (needsLeftKey) {
                         if (isBuffering) {
                                 SeparatorKey(modifier = Modifier.weight(1f))
@@ -70,10 +67,14 @@ fun CantoneseBottomKeyRow(transform: KeyboardForm, height: Dp, showNewLineKey: B
                 if (needsInputModeSwitchKey) {
                         GlobeKey(modifier = Modifier.weight(1f))
                 }
-                SpaceKey(modifier = Modifier.weight(adjustedSpaceWeight))
+                SpaceKey(modifier = Modifier.weight(spaceKeyWeight))
                 if (needsRightKey) {
                         if (isBuffering) {
                                 SeparatorKey(modifier = Modifier.weight(1f))
+                        } else if (showNewLineKey) {
+                                // 換行直接佔用右符號鍵的位置：不額外插鍵、不改權重，
+                                // 底排總寬度與原版一致，字母行不會被擠窄。
+                                NewLineKey(modifier = Modifier.weight(1f))
                         } else {
                                 EnhancedBottomInputKey(
                                         side = KeySide.Right,
@@ -90,9 +91,6 @@ fun CantoneseBottomKeyRow(transform: KeyboardForm, height: Dp, showNewLineKey: B
                                 )
                         }
                 }
-                if (showNewLineKey) {
-                        NewLineKey(modifier = Modifier.weight(newlineKeyWeight))
-                }
-                ReturnKey(modifier = Modifier.weight(adjustedEdgeWeight))
+                ReturnKey(modifier = Modifier.weight(edgeBottomKeyWeight))
         }
 }

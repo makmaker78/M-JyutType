@@ -24,6 +24,7 @@ import org.jyutping.jyutping.keyboard.CantoneseNumberRow
 import org.jyutping.jyutping.keyboard.NewLineKey
 import org.jyutping.jyutping.keyboard.ToolBar
 import org.jyutping.jyutping.models.KeyboardForm
+import org.jyutping.jyutping.models.KeyboardLayout
 import org.jyutping.jyutping.models.KeypadCombo
 import org.jyutping.jyutping.presets.AltPresetColor
 import org.jyutping.jyutping.presets.PresetColor
@@ -39,6 +40,7 @@ fun NineKeyKeyboard(keyHeight: Dp) {
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
         val extraBottomPadding by context.extraBottomPadding.collectAsState()
         val needsNumberRow by context.needsNumberRow.collectAsState()
+        val keyboardLayout by context.keyboardLayout.collectAsState()
         val rowCount: Float = if (needsNumberRow) 5f else 4f
         val totalHeight: Dp = (keyHeight * rowCount) + PresetConstant.ToolBarHeight.dp
         val sidebarUnitHeight: Dp = keyHeight * 3f / 4f
@@ -95,7 +97,13 @@ fun NineKeyKeyboard(keyHeight: Dp) {
                                 Row(
                                         modifier = Modifier.weight(0.25f)
                                 ) {
-                                        SpecialKey(modifier = Modifier.weight(1f))
+                                        // 九鍵與九鍵反查只差左上角這一格：
+                                        // 粵拼九鍵是 AA（兼聲調 1），反查是原版的 R / VXQ 選擇鍵。
+                                        if (keyboardLayout.isNineKeyReverse) {
+                                                ReverseLookupSpecialKey(modifier = Modifier.weight(1f))
+                                        } else {
+                                                SpecialKey(modifier = Modifier.weight(1f))
+                                        }
                                         NineKeyInputKey(KeypadCombo.ABC, modifier = Modifier.weight(1f))
                                         NineKeyInputKey(KeypadCombo.DEF, modifier = Modifier.weight(1f))
                                 }
@@ -127,13 +135,12 @@ fun NineKeyKeyboard(keyHeight: Dp) {
                         Column(
                                 modifier = Modifier.weight(0.182f)
                         ) {
+                                // 右側功能列三格：退格 / 換行 / 確認。
+                                // 換行佔用原本「重輸」鍵的位置；
+                                // 確認鍵吃掉右下兩行（0.5f），比其它鍵明顯大一號，提交時不容易點錯。
                                 NineKeyBackspaceKey(modifier = Modifier.weight(0.25f))
-                                NineKeyResetKey(modifier = Modifier.weight(0.25f))
-                                // 原本「回车」独占两行（0.5f），拆成等高的两格：
-                                // 上格保留原回车（跟随 IME 动作），下格为固定换行键。
-                                // 四格各 0.25f，右侧功能列与左侧数字列、中间九宫格严格对齐。
-                                NineKeyReturnKey(modifier = Modifier.weight(0.25f))
                                 NewLineKey(modifier = Modifier.weight(0.25f), large = true)
+                                NineKeyReturnKey(modifier = Modifier.weight(0.5f), large = true)
                         }
                 }
         }

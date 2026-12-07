@@ -67,6 +67,8 @@ fun LayoutPickerScreen(height: Dp) {
                 context.audioFeedback(SoundEffect.Click)
                 context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                 context.updateKeyboardLayout(layout)
+                // 選中即回輸入界面：以前要手動點左上角返回，多一步。
+                context.transformTo(KeyboardForm.Primary)
         }
         Column(
                 modifier = Modifier
@@ -143,12 +145,10 @@ fun LayoutPickerScreen(height: Dp) {
                                 ) {
                                         LayoutOptionButton(layout = KeyboardLayout.Qwerty, isSelected = keyboardLayout.isQwerty, isDarkMode = isDarkMode) { select(KeyboardLayout.Qwerty) }
                                         LayoutOptionButton(layout = KeyboardLayout.TripleStroke, isSelected = keyboardLayout.isTripleStroke, isDarkMode = isDarkMode) { select(KeyboardLayout.TripleStroke) }
-                                        LayoutOptionButton(layout = KeyboardLayout.NineKey, isSelected = keyboardLayout.isNineKey, isDarkMode = isDarkMode) { select(KeyboardLayout.NineKey) }
-                                        Spacer(modifier = Modifier.size(64.dp))
-                                        Spacer(modifier = Modifier.size(64.dp))
-                                        Spacer(modifier = Modifier.size(64.dp))
-                                        Spacer(modifier = Modifier.size(64.dp))
-                                        Spacer(modifier = Modifier.size(64.dp))
+                                        // 九鍵的 isSelected 要用 == NineKey 而不是 isNineKey：
+                                        // isNineKey 現在同時涵蓋「九鍵」與「九鍵反查」，否則兩項會一起高亮。
+                                        LayoutOptionButton(layout = KeyboardLayout.NineKey, isSelected = (keyboardLayout == KeyboardLayout.NineKey), isDarkMode = isDarkMode) { select(KeyboardLayout.NineKey) }
+                                        LayoutOptionButton(layout = KeyboardLayout.NineKeyReverse, isSelected = keyboardLayout.isNineKeyReverse, isDarkMode = isDarkMode) { select(KeyboardLayout.NineKeyReverse) }
                                 }
                         }
                 }
@@ -190,6 +190,7 @@ private fun LayoutOptionButton(layout: KeyboardLayout, isSelected: Boolean, isDa
                                         KeyboardLayout.Qwerty -> R.string.keyboard_layout_layout_qwerty
                                         KeyboardLayout.TripleStroke -> R.string.keyboard_layout_layout_triple_stroke
                                         KeyboardLayout.NineKey -> R.string.keyboard_layout_layout_nine_key
+                                        KeyboardLayout.NineKeyReverse -> R.string.keyboard_layout_layout_nine_key_reverse
                                 }
                         ),
                         color = if (isDarkMode) Color.White else Color.Black,

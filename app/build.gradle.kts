@@ -18,9 +18,10 @@ android {
                 applicationId = "org.jyutping.jyutping"
                 minSdk = 33
                 targetSdk = 37
-                versionCode = 74
-                // 定制版：仅提升 versionName 与原版仓库区分；versionCode 保持不变，
-                // 因 DatabasePreparer 用它作数据库文件名，改动会触发全库重建与增量词库重放。
+                // 版本碼必須高於設備上已裝的任何版本，否則無法覆蓋安裝（1.0.0 用過 75）。
+                // 同時 DatabasePreparer 用它作資料庫檔名，改動會從 assets 重新複製內置詞庫，
+                // 這正是本版需要的：確保設備上拿到含完整反查表的那份 95MB 詞庫。
+                versionCode = 76
                 versionName = "0.68.1-makmaker78"
                 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
                 vectorDrawables.useSupportLibrary = true
