@@ -429,76 +429,7 @@ fun SettingsScreen(height: Dp) {
                                                 fontSize = 11.sp,
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
                                         )
-                                }
-                        }
-                        item {
-                                SettingsSection(title = stringResource(id = R.string.settings_section_tone_shortcut), tint = tintColor, backColor = backColor) {
-                                        SettingsSwitchRow(
-                                                title = stringResource(id = R.string.keyboard_settings_tone_shortcut_enabled_title),
-                                                icon = Icons.Outlined.Keyboard,
-                                                tint = tintColor,
-                                                iconContainerColor = iconContainerColor,
-                                                accentColor = accentColor,
-                                                checked = isToneShortcutOn
-                                        ) {
-                                                context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(if (it) onHaptic else offHaptic)
-                                                context.updateToneShortcutEnabled(it)
-                                        }
-                                        Text(
-                                                text = stringResource(id = R.string.keyboard_settings_tone_shortcut_enabled_subtitle),
-                                                color = tintColor.copy(alpha = 0.6f),
-                                                fontSize = 11.sp,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-                                        )
-                                        if (isToneShortcutOn) {
-                                                Text(
-                                                        text = stringResource(id = R.string.keyboard_settings_tone_shortcut_mode_subtitle),
-                                                        color = tintColor.copy(alpha = 0.6f),
-                                                        fontSize = 11.sp,
-                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-                                                )
-                                        }
-                                }
-                        }
-                        item {
-                                SettingsSection(title = stringResource(id = R.string.settings_section_character_script), tint = tintColor, backColor = backColor) {
-                                        SettingsChoiceRow(
-                                                title = stringResource(id = R.string.keyboard_settings_default_script_title),
-                                                options = listOf(
-                                                        stringResource(id = R.string.keyboard_settings_default_script_simplified),
-                                                        stringResource(id = R.string.keyboard_settings_default_script_traditional)
-                                                ),
-                                                selectedIndex = if (isSimplifiedPreferred) 0 else 1,
-                                                tint = tintColor,
-                                                view = view,
-                                                context = context
-                                        ) { index ->
-                                                context.updateSimplifiedPreferred(index == 0)
-                                        }
                                         SettingsDivider(isDarkMode, isHighContrastPreferred)
-                                        SettingsSwitchRow(
-                                                title = stringResource(id = R.string.keyboard_settings_script_switch_visible_title),
-                                                icon = Icons.Outlined.Keyboard,
-                                                tint = tintColor,
-                                                iconContainerColor = iconContainerColor,
-                                                accentColor = accentColor,
-                                                checked = isScriptSwitchKeyVisible
-                                        ) {
-                                                context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(if (it) onHaptic else offHaptic)
-                                                context.updateScriptSwitchKeyVisible(it)
-                                        }
-                                        Text(
-                                                text = stringResource(id = R.string.keyboard_settings_default_script_subtitle),
-                                                color = tintColor.copy(alpha = 0.6f),
-                                                fontSize = 11.sp,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-                                        )
-                                }
-                        }
-                        item {
-                                SettingsSection(title = stringResource(id = R.string.settings_section_undo_clear), tint = tintColor, backColor = backColor) {
                                         SettingsSwitchRow(
                                                 title = stringResource(id = R.string.keyboard_settings_clear_history_second_swipe_title),
                                                 icon = Icons.Outlined.Keyboard,
@@ -511,6 +442,12 @@ fun SettingsScreen(height: Dp) {
                                                 view.performHapticFeedback(if (it) onHaptic else offHaptic)
                                                 context.updateClearHistoryOnSecondSwipeEnabled(it)
                                         }
+                                        Text(
+                                                text = stringResource(id = R.string.keyboard_settings_clear_history_second_swipe_subtitle),
+                                                color = tintColor.copy(alpha = 0.6f),
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                        )
                                         SettingsDivider(isDarkMode, isHighContrastPreferred)
                                         SettingsSwitchRow(
                                                 title = stringResource(id = R.string.keyboard_settings_undo_cleared_notice_title),
@@ -524,12 +461,6 @@ fun SettingsScreen(height: Dp) {
                                                 view.performHapticFeedback(if (it) onHaptic else offHaptic)
                                                 context.updateUndoStackClearedNoticeEnabled(it)
                                         }
-                                        Text(
-                                                text = stringResource(id = R.string.keyboard_settings_clear_history_second_swipe_subtitle),
-                                                color = tintColor.copy(alpha = 0.6f),
-                                                fontSize = 11.sp,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-                                        )
                                         Text(
                                                 text = stringResource(id = R.string.keyboard_settings_undo_cleared_notice_subtitle),
                                                 color = tintColor.copy(alpha = 0.6f),
@@ -697,7 +628,70 @@ fun SettingsScreen(height: Dp) {
                                 }
                         }
                         item {
+                                SettingsSection(title = stringResource(id = R.string.settings_section_tone_shortcut), tint = tintColor, backColor = backColor) {
+                                        SettingsSwitchRow(
+                                                title = stringResource(id = R.string.keyboard_settings_tone_shortcut_enabled_title),
+                                                icon = Icons.Outlined.Keyboard,
+                                                tint = tintColor,
+                                                iconContainerColor = iconContainerColor,
+                                                accentColor = accentColor,
+                                                checked = isToneShortcutOn
+                                        ) {
+                                                context.audioFeedback(SoundEffect.Click)
+                                                view.performHapticFeedback(if (it) onHaptic else offHaptic)
+                                                context.updateToneShortcutEnabled(it)
+                                        }
+                                        Text(
+                                                text = stringResource(id = R.string.keyboard_settings_tone_shortcut_enabled_subtitle),
+                                                color = tintColor.copy(alpha = 0.6f),
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                        )
+                                        if (isToneShortcutOn) {
+                                                Text(
+                                                        text = stringResource(id = R.string.keyboard_settings_tone_shortcut_mode_subtitle),
+                                                        color = tintColor.copy(alpha = 0.6f),
+                                                        fontSize = 11.sp,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                                )
+                                        }
+                                }
+                        }
+                        item {
                                 SettingsSection(title = stringResource(id = R.string.settings_section_character_set), tint = tintColor, backColor = backColor) {
+                                        SettingsChoiceRow(
+                                                title = stringResource(id = R.string.keyboard_settings_default_script_title),
+                                                options = listOf(
+                                                        stringResource(id = R.string.keyboard_settings_default_script_simplified),
+                                                        stringResource(id = R.string.keyboard_settings_default_script_traditional)
+                                                ),
+                                                selectedIndex = if (isSimplifiedPreferred) 0 else 1,
+                                                tint = tintColor,
+                                                view = view,
+                                                context = context
+                                        ) { index ->
+                                                context.updateSimplifiedPreferred(index == 0)
+                                        }
+                                        Text(
+                                                text = stringResource(id = R.string.keyboard_settings_default_script_subtitle),
+                                                color = tintColor.copy(alpha = 0.6f),
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                        )
+                                        SettingsDivider(isDarkMode, isHighContrastPreferred)
+                                        SettingsSwitchRow(
+                                                title = stringResource(id = R.string.keyboard_settings_script_switch_visible_title),
+                                                icon = Icons.Outlined.Keyboard,
+                                                tint = tintColor,
+                                                iconContainerColor = iconContainerColor,
+                                                accentColor = accentColor,
+                                                checked = isScriptSwitchKeyVisible
+                                        ) {
+                                                context.audioFeedback(SoundEffect.Click)
+                                                view.performHapticFeedback(if (it) onHaptic else offHaptic)
+                                                context.updateScriptSwitchKeyVisible(it)
+                                        }
+                                        SettingsDivider(isDarkMode, isHighContrastPreferred)
                                         val standards = listOf(
                                                 R.string.keyboard_settings_traditional_character_standard_option1_preset to CharacterStandard.Preset,
                                                 R.string.keyboard_settings_traditional_character_standard_option6_hongkong to CharacterStandard.HongKong,

@@ -216,14 +216,12 @@
     <string name="keyboard_settings_tone_shortcut_enabled_title">启用声调快捷</string>
     <string name="keyboard_settings_tone_shortcut_enabled_subtitle">长按九宫格字母键，为当前音节指定声调；短按仍然正常输入字母</string>
     <string name="keyboard_settings_tone_shortcut_mode_subtitle">AA=1　ABC=2　DEF=3　GHI=4　JKL=5　MNO=6；还未输入音节时长按无作用</string>
-    <string name="settings_section_character_script">字形与简繁</string>
     <string name="keyboard_settings_script_switch_visible_title">在候选栏显示简/繁键</string>
     <string name="keyboard_settings_script_switch_visible_subtitle">关掉后候选栏更干净，需要切换时回到这里</string>
     <string name="keyboard_settings_default_script_title">默认字形</string>
     <string name="keyboard_settings_default_script_simplified">简体优先</string>
     <string name="keyboard_settings_default_script_traditional">繁体优先</string>
     <string name="keyboard_settings_default_script_subtitle">只改变上屏的文字，界面文字与粤拼读音匹配都不受影响</string>
-    <string name="settings_section_undo_clear">撤销与清空</string>
     <string name="keyboard_settings_clear_history_second_swipe_title">第二次上滑清空撤销历史</string>
     <string name="keyboard_settings_clear_history_second_swipe_subtitle">上滑一次清空输入框文字（仍可撤销）；输入框已空时再上滑一次，才清掉全部撤销历史</string>
     <string name="keyboard_settings_undo_cleared_notice_title">清空撤销历史时给个提示</string>
