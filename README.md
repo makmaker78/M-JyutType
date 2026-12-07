@@ -1,10 +1,12 @@
-# 粤拼输入法 · mak 定制版
+# M-JyutType
 
 > **非官方构建。** 本项目是 [yuetyam/jyutping-android](https://github.com/yuetyam/jyutping-android)（v0.68.0）的二次开发版本，
 > 与原作者**没有任何隶属或授权关系**，不代表原作者，也不应被当作官方版本传播。
 > 原项目的版权声明、致谢与作者信息全部保留。
+>
+> 应用名 **M-JyutType**，包名 `com.mjyuttype.ime`，与原版（`org.jyutping.jyutping`）互不覆盖，可同机共存。
 
-版本 `0.68.1-mak`（versionCode 87）　|　修改者 **mak**
+版本 `1.0.0`（versionCode 88）　|　修改者 **mak**
 
 原版是 Android 上的粤语拼音输入法，采用[香港语言学学会粤语拼音方案](https://jyutping.org/jyutping)。
 本版在原版基础上扩大词库、重做退格手势与撤销、加入声调快捷，并把设置页改成分类导航。
@@ -15,7 +17,7 @@
 
 下表只列**用户能感知的行为差异**，逐条对应代码。
 
-| 项目 | 原版 0.68.0 | 本版 0.68.1-mak |
+| 项目 | 原版 0.68.0 | 本版 M-JyutType 1.0.0 |
 |---|---|---|
 | 词库 | 185,711 条 | **216,839 条**（补入 rime-cantonese 与 Unihan 的生僻字词） |
 | 输入方案 | 26 键、26 键三拼、九键反查 | 上述之外**新增一套九键**：左上角反查键改为 **AA**，按一下直接出 `aa` 两个字母 |
@@ -31,7 +33,7 @@
 **没有改变**：粤拼读音匹配规则、词库底层用字（仍是简体字形，繁体由转换生成）、键盘布局比例、输入法服务架构。
 
 **怎么核对这张表**：本仓库保留了上游的完整提交历史，`master` 分支与上游 `master` 完全一致，
-本版的全部改动都在 `feature/makmaker78-v2` 分支（136 个文件，+37417 / −4117 行）。
+本版的全部改动都在 `feature/makmaker78-v2` 分支。
 逐行差异可直接用 GitHub 的跨仓库对比查看：
 <https://github.com/yuetyam/jyutping-android/compare/master...makmaker78:feature/makmaker78-v2>
 
@@ -42,9 +44,31 @@
 
 ## 安装前必读
 
-- **包名与原版相同**（`org.jyutping.jyutping`），因此本版会与原版**争用同一个应用身份**。
-- 如果手机上已装官方版，因为签名不同，**不能直接覆盖安装**，需要先卸载官方版（会丢设置）。
+- **包名已改为 `com.mjyuttype.ime`**，与官方版（`org.jyutping.jyutping`）是两个独立应用，**可以同机共存**。
+- 但从 0.68.1-mak（versionCode 87 及以前）升级过来属于换身份，**新版不会覆盖旧版**，需先卸载旧版。
 - 本版只是个人定制，**不发布到 Google Play / F-Droid 等商店**，请勿代为提交。
+
+---
+
+## 在线更新词库
+
+设置 → 候选与词库 → 「立即检查词库更新」，会给出明确结果；开机后也会在 Wi-Fi 下静默检查一次（24 小时一次）。
+
+- 词包是纯文本（`词条<TAB>粤拼`），单包上限 2 万条 / 4 MB，下载后校验 SHA-256 才写入。
+- 托管在公开仓库 `makmaker78/m-jyuttype-lexicon`，经 **jsDelivr（cdn / fastly / gcore 三节点）**、**statically**、**gh-proxy** 五个免费源按顺序回退，国内无需任何特殊网络环境。
+- 全部失败时只提示「连不上词库服务器」，不影响打字。
+- 以后换成自建对象存储（如腾讯云 COS），只需改 `IncrementalLexiconUpdater` 的 `BASE_URLS` 与 `ALLOWED_HOSTS` 两处。
+- 生成词包：`python tools/build_lexicon_pack.py`，产物在 `dist/lexicon/`。
+
+---
+
+## 隐私
+
+- **不收集、不上传任何输入内容**，没有统计 SDK、没有崩溃上报、没有账号体系。
+- 唯一的网络请求是下载上面那份静态词包；请求里没有设备标识，也没有用户输入。
+- 代码层加了**域名白名单**：只允许访问上面列出的几个 CDN 域名，且必须是 HTTPS；即使地址被改、或请求发生跳转，流量也出不了这份名单。
+- 已关闭系统云备份（`allowBackup="false"`，并在 `data_extraction_rules.xml` 里显式排除），设置不会随 Google 云备份离开设备。
+- 唯一的权限是 `VIBRATE`（按键震动）、`INTERNET` 与 `ACCESS_NETWORK_STATE`（仅用于词库更新）。
 
 ---
 

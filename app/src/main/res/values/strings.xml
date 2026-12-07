@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Jyutping</string>
+    <string name="app_name">M-JyutType</string>
     <string name="keyboard_name">Jyutping</string>
     <string name="screen_title_home">Home</string>
     <string name="screen_title_jyutping">Jyutping</string>
@@ -230,4 +230,9 @@
     <string name="keyboard_settings_undo_cleared_notice_title">Notice when undo history is cleared</string>
     <string name="keyboard_settings_undo_cleared_notice_subtitle">Swiping up again on an empty field clears the undo history and shows a short notice.</string>
     <string name="undo_stack_cleared_notice">Undo history cleared</string>
+
+    <string name="lexicon_update_added">Lexicon updated: %1$d new entries</string>
+    <string name="lexicon_update_up_to_date">Lexicon is already up to date</string>
+    <string name="lexicon_update_failed">Cannot reach the lexicon server. Check your network and try again.</string>
+    <string name="lexicon_update_skipped">Skipped: auto update is off, or you are not on Wi-Fi.</string>
 </resources>

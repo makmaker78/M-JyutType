@@ -1,0 +1,141 @@
+package com.mjyuttype.ime.keyboard
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.mjyuttype.ime.JyutpingInputMethodService
+import com.mjyuttype.ime.feedback.SoundEffect
+import com.mjyuttype.ime.presets.AltPresetColor
+import com.mjyuttype.ime.presets.PresetColor
+
+/**
+ * Horizontal scrolling candidate bar for physical keyboard collapsed mode.
+ * Uses the same spacing strategy as CandidateScrollBar (individual candidates with padding),
+ * not the expanded CandidateBoard (row-wrapping with weights).
+ */
+@Composable
+fun PhysicalKeyboardCandidateBar(height: Dp) {
+        val buttonAreaWidth: Dp = 44.dp * 3 + 8.dp // Space for 3 buttons (expand, mode switch, keyboard) + padding
+        val view = LocalView.current
+        val context = LocalContext.current as JyutpingInputMethodService
+        val commentStyle by context.commentStyle.collectAsState()
+        val isDarkMode by context.isDarkMode.collectAsState()
+        val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
+        val extraBottomPadding by context.extraBottomPadding.collectAsState()
+        val state = rememberLazyListState()
+        val candidates by context.candidates.collectAsState()
+        val candidateState by context.candidateState.collectAsState()
+        val candidateOffset by context.candidateOffset.collectAsState()
+
+        // Reset scroll position when candidate state changes (new candidates)
+        LaunchedEffect(candidateState) {
+                state.animateScrollToItem(index = 0, scrollOffset = 0)
+        }
+
+        // Auto-scroll when candidate offset changes (Tab/Shift+Tab navigation)
+        LaunchedEffect(candidateOffset) {
+                if (candidateOffset < candidates.size) {
+                        // Scroll to show the first candidate of the current group
+                        state.animateScrollToItem(index = candidateOffset, scrollOffset = 0)
+                }
+        }
+
+        Box(
+                modifier = Modifier
+                        .background(
+                                if (isHighContrastPreferred) {
+                                        if (isDarkMode) AltPresetColor.darkBackground else AltPresetColor.lightBackground
+                                } else {
+                                        if (isDarkMode) PresetColor.darkBackground else PresetColor.lightBackground
+                                }
+                        )
+                        .systemBarsPadding()
+                        .padding(bottom = extraBottomPadding.applyingValue.dp)
+                        .height(height)
+                        .fillMaxWidth(),
+                contentAlignment = Alignment.CenterEnd
+        ) {
+                Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically
+                ) {
+                        // Horizontal scrolling candidate list (like CandidateScrollBar)
+                        LazyRow(
+                                modifier = Modifier
+                                        .fillMaxHeight()
+                                        .weight(1f),
+                                state = state,
+                                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                        ) {
+                                itemsIndexed(
+                                        items = candidates,
+                                        key = { index, _ -> (candidateState * 1000L + index) }
+                                ) { index, candidate ->
+                                        CandidateView(
+                                                candidateState = candidateState,
+                                                candidate = candidate,
+                                                commentStyle = commentStyle,
+                                                isDarkMode = isDarkMode,
+                                                onTap = {
+                                                        context.audioFeedback(SoundEffect.Click)
+                                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
+                                                        context.selectCandidate(index = index)
+                                                },
+                                                onLongPress = {
+                                                        context.audioFeedback(SoundEffect.Click)
+                                                        context.hapticFeedback(view, HapticFeedbackConstants.LONG_PRESS)
+                                                        context.inspect(index = index)
+                                                },
+                                                numberLabel = when (index) {
+                                                        in 0..8 -> (index + 1).toString()
+                                                        9 -> "0"
+                                                        else -> null
+                                                }
+                                        )
+                                }
+                        }
+                        // Reserve space for buttons on the right
+                        Box(
+                                modifier = Modifier
+                                        .width(buttonAreaWidth)
+                                        .fillMaxHeight()
+                        )
+                }
+                // Divider at the bottom
+                HorizontalDivider(
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        thickness = 1.dp,
+                        color = if (isHighContrastPreferred) {
+                                if (isDarkMode) AltPresetColor.emphaticDark else AltPresetColor.emphaticLight
+                        } else {
+                                if (isDarkMode) PresetColor.emphaticDark else PresetColor.emphaticLight
+                        }
+                )
+                // Physical keyboard buttons (expand, mode switch, keyboard)
+                CandidateBoardPhysicalButtons()
+        }
+}

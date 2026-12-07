@@ -1,0 +1,56 @@
+package com.mjyuttype.ime.keyboard
+
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import com.mjyuttype.ime.JyutpingInputMethodService
+import com.mjyuttype.ime.feedback.SoundEffect
+import com.mjyuttype.ime.models.VirtualInputKey
+
+@Composable
+fun HiddenKey(hidden: HiddenVirtualKey, modifier: Modifier) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val view = LocalView.current
+        val context = LocalContext.current as JyutpingInputMethodService
+        Box(
+                modifier = modifier
+                        .clickable(interactionSource = interactionSource, indication = null) {
+                                val virtualInputKey = hidden.virtualInputKey
+                                if (virtualInputKey == null) {
+                                        context.audioFeedback(SoundEffect.Delete)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.backspace()
+                                } else {
+                                        context.audioFeedback(SoundEffect.Input)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.handle(virtualInputKey)
+                                }
+                        }
+                        .fillMaxSize()
+        ) {
+                Color.Transparent
+        }
+}
+
+enum class HiddenVirtualKey {
+        LetterA,
+        LetterL,
+        LetterZ,
+        Backspace;
+
+        val virtualInputKey: VirtualInputKey?
+                get() = when (this) {
+                        LetterA -> VirtualInputKey.letterA
+                        LetterL -> VirtualInputKey.letterL
+                        LetterZ -> VirtualInputKey.letterZ
+                        else -> null
+                }
+}

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">粵拼輸入法</string>
+    <string name="app_name">M-JyutType</string>
     <string name="keyboard_name">粵拼</string>
     <string name="screen_title_home">首頁</string>
     <string name="screen_title_jyutping">粵拼</string>
@@ -230,4 +230,9 @@
     <string name="keyboard_settings_undo_cleared_notice_title">清空撤銷記錄時提示</string>
     <string name="keyboard_settings_undo_cleared_notice_subtitle">輸入框為空時再上滑，會清空撤銷記錄並彈一條提示</string>
     <string name="undo_stack_cleared_notice">撤銷記錄已清空</string>
+
+    <string name="lexicon_update_added">詞庫已更新，新增 %1$d 條</string>
+    <string name="lexicon_update_up_to_date">詞庫已是最新</string>
+    <string name="lexicon_update_failed">連不上詞庫伺服器，請檢查網絡後重試</string>
+    <string name="lexicon_update_skipped">已跳過：未開啟自動更新，或目前不是 Wi-Fi</string>
 </resources>
