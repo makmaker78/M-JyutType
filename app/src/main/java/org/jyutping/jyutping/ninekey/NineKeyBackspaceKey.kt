@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import org.jyutping.jyutping.JyutpingInputMethodService
+import org.jyutping.jyutping.keyboard.BackspaceSwipeOverlay
 import org.jyutping.jyutping.R
 import org.jyutping.jyutping.keyboard.backspaceGesture
 import org.jyutping.jyutping.keyboard.rememberBackspaceGestureState
@@ -63,6 +64,12 @@ fun NineKeyBackspaceKey(modifier: Modifier) {
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
                         tint = iconTint
+                )
+                                // 左右滑动时整键染色 + 方向箭头 + 档位进度
+BackspaceSwipeOverlay(
+                        mode = gestureState.mode,
+                        progress = gestureState.progress,
+                        shape = keyShape
                 )
         }
 }

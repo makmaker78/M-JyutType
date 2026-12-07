@@ -43,10 +43,8 @@ fun ToolBar() {
         val buttonSize = 34.dp
         val iconSize = 20.dp
         val inputMethodModeSwitchWidth = 56.dp
-        val undoButtonSize = 40.dp
         val scriptSwitchWidth = 40.dp
         val interactionSource = remember { MutableInteractionSource() }
-        var isUndoPressed by remember { mutableStateOf(false) }
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val isDarkMode by context.isDarkMode.collectAsState()
@@ -129,33 +127,6 @@ fun ToolBar() {
                                 imageVector = ImageVector.vectorResource(id = R.drawable.button_editing),
                                 contentDescription = null,
                                 modifier = Modifier.size(24.dp),
-                                tint = iconTint
-                        )
-                }
-                // 撤回键：轻点退回上一步；下拉浅档再退一步、深档批量撤回（绿色浮标）。
-                // 轻点与下拉由同一个 pointerInput 处理，不再和 clickable 抢事件，
-                // 避免「下拉撤回」和「抬手又触发一次轻点撤回」的双重触发。
-                Box(
-                        modifier = Modifier
-                                .size(undoButtonSize)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (isUndoPressed) pressedBackColor else Color.Transparent)
-                                .undoDownSwipe(
-                                        service = context,
-                                        view = view,
-                                        onPressChange = { pressed -> isUndoPressed = pressed },
-                                        onTap = {
-                                                context.audioFeedback(SoundEffect.Click)
-                                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
-                                                context.undoLastStep()
-                                        }
-                                ),
-                        contentAlignment = Alignment.Center
-                ) {
-                        Icon(
-                                imageVector = ImageVector.vectorResource(id = R.drawable.icon_undo),
-                                contentDescription = null,
-                                modifier = Modifier.size(iconSize),
                                 tint = iconTint
                         )
                 }

@@ -1971,6 +1971,32 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 return true
         }
 
+        /**
+         * 单步撤销：把最近一次删掉的文字写回光标处。
+         *
+         * @return true 表示恢复了内容；false 表示没有可恢复的记录。
+         */
+        fun undoLastDeletion(): Boolean {
+                val record: InputHistoryStack.Record = inputHistory.undoLastDeletion() ?: return false
+                commitTextAndRecord(record.text)
+                return true
+        }
+
+        /**
+         * 恢复全部：把历史栈里所有被删掉的文字按原顺序写回光标处。
+         *
+         * 顺序说明：栈里是「新 → 旧」，在同一光标位置依次插入时后插入的会排在右边，
+         * 因此按「新 → 旧」插入正好还原成原文顺序。
+         *
+         * @return 恢复的记录条数，0 表示没有可恢复的内容。
+         */
+        fun restoreAllDeletions(): Int {
+                val deletions: List<String> = inputHistory.drainDeletions()
+                if (deletions.isEmpty()) return 0
+                deletions.forEach { commitTextAndRecord(it) }
+                return deletions.size
+        }
+
         fun forwardDelete() {
                 val hasSelectedText: Boolean = currentInputConnection.getSelectedText(0).isNullOrEmpty().negative
                 if (hasSelectedText) {

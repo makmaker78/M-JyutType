@@ -35,11 +35,9 @@ fun BackspaceKey(modifier: Modifier) {
         val verticalPadding = if (wideKeys) 4.dp else keyboardInterface.keyVerticalPadding
         val isDarkMode by context.isDarkMode.collectAsState()
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
-        val isHistoryClearArmed by context.clearHistoryArmed.collectAsState()
         val gestureState = rememberBackspaceGestureState()
         val isActive: Boolean = gestureState.isPressing || gestureState.isDragging || gestureState.isLongPressing
         val iconTint: Color = when {
-                isHistoryClearArmed -> PresetColor.red
                 gestureState.isClearing -> PresetColor.red
                 gestureState.isArmed -> PresetColor.orange
                 isDarkMode -> Color.White
@@ -67,6 +65,12 @@ fun BackspaceKey(modifier: Modifier) {
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
                         tint = iconTint
+                )
+                // 左右滑动时整键染色 + 方向箭头 + 档位进度，覆盖在图标之上
+                BackspaceSwipeOverlay(
+                        mode = gestureState.mode,
+                        progress = gestureState.progress,
+                        shape = keyShape
                 )
         }
 }
