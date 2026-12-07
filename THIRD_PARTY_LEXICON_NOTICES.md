@@ -24,3 +24,31 @@
 ## 4. 原有数据
 
 项目原有的 `jyutping.txt`、`wordshk.txt`、`cangjie*.txt`、`stroke.txt`、历史词典等资源保持原样，未做删除或改写。
+
+## 5. OpenCC（简繁转换字表）
+
+- 来源：https://github.com/BYVoid/OpenCC
+- 使用部分：`STCharacters.txt`、`STPhrases.txt`、`TSCharacters.txt`、`TSPhrases.txt` 转换出的字表/词组表
+- 许可证：Apache License 2.0
+- 使用方式：把简繁对应关系转成 Kotlin 常量表嵌入 `Simplifier`，用于候选字形与界面文案的简繁转换；**未引入 OpenCC 运行时依赖**。
+- 修改说明：仅改变存储形式（文本 → 代码常量），删去了与本项目无关的条目；转换方向按需取简→繁或繁→简。
+- 许可全文：[`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)
+
+## 6. 许可全文位置
+
+| 许可 | 文件 |
+|---|---|
+| CC0 1.0（上游代码） | [`COPYING.txt`](COPYING.txt) |
+| Apache-2.0（OpenCC） | [`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt) |
+| Unicode License V3（Unihan） | [`licenses/Unicode-License.txt`](licenses/Unicode-License.txt) |
+| CC BY 4.0（rime-cantonese） | 未附全文，按许可要求保留署名与来源链接：<https://creativecommons.org/licenses/by/4.0/legalcode> |
+
+## 7. 关于「背书」
+
+以上数据来源的著作权人**未曾审阅或批准**本项目的改动，也未对本项目的使用作出任何背书。本项目的任何问题与上述数据来源方无关，请勿向其提交本项目的 issue。
+
+## 8. 相对上游的改动（数据部分）
+
+1. `jyutping.txt` 追加了 rime-cantonese 与 Unihan 来源的字词，并做格式统一、去重、音节数校验。
+2. 未删除、未改写原有条目内容（读音本身未修改）。
+3. 生成物 `appdb.sqlite3` 由 `preparing/` 脚本重新生成，属于上述数据的衍生数据库，随代码以 CC0 发布，但其中数据部分仍受各自原始许可约束。

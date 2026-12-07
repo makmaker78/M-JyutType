@@ -1,92 +1,107 @@
-README in [English](README-en.md) | [普通話(Mandarin)](README-cmn.md)
+# 粤拼输入法 · mak 定制版
 
-粵拼輸入法
-======
+> **非官方构建。** 本项目是 [yuetyam/jyutping-android](https://github.com/yuetyam/jyutping-android)（v0.68.0）的二次开发版本，
+> 与原作者**没有任何隶属或授权关系**，不代表原作者，也不应被当作官方版本传播。
+> 原项目的版权声明、致谢与作者信息全部保留。
 
-<a href="https://www.instagram.com/jyutping_app">
-        <img src="images/badge-instagram.png" alt="Instagram" width="150"/>
-</a>
-<a href="https://www.threads.net/@jyutping_app">
-        <img src="images/badge-threads.png" alt="Threads" width="150"/>
-</a>
-<a href="https://t.me/jyutping">
-        <img src="images/badge-telegram.png" alt="Telegram" width="150"/>
-</a>
-<a href="https://jq.qq.com/?k=4PR17m3t">
-        <img src="images/badge-qq.png" alt="QQ" width="150"/>
-</a>
-<br>
-<br>
+版本 `0.68.1-mak`（versionCode 87）　|　修改者 **mak**
 
-Android 粵語拼音輸入法。
+原版是 Android 上的粤语拼音输入法，采用[香港语言学学会粤语拼音方案](https://jyutping.org/jyutping)。
+本版在原版基础上扩大词库、重做退格手势与撤销、加入声调快捷，并把设置页改成分类导航。
 
-採用 [香港語言學學會粵語拼音方案](https://jyutping.org/jyutping) ，兼容各種習慣拼寫串法。  
-候選詞會標注對應嘅粵拼。  
-支持簡、繁體漢字及各種字形標準。  
-可以用倉頡、速成、筆畫、普通話拼音、拆字等反查粵語拼音。
+---
 
-另有其他系統版本:
-- [iOS and macOS](https://github.com/yuetyam/jyutping)
-- [Windows](https://github.com/yuetyam/jyutping-windows)
-- [HarmonyOS](https://github.com/yuetyam/jyutping-harmony)
+## 与原版的区别
 
-## 擷屏（Screenshots）
-<img src="images/screenshot.png" alt="App Screenshot" width="300"/>
+下表只列**用户能感知的行为差异**，逐条对应代码。
 
-## 下載安裝（Download）
-<a href="https://play.google.com/store/apps/details?id=org.jyutping.jyutping">
-        <img src="images/badge-google-play-download.svg" alt="Google Play badge" width="150"/>
-</a>
-<br>
-<a href="https://play.google.com/store/apps/details?id=org.jyutping.jyutping">
-        <img src="images/qrcode-google-play.png" alt="Google Play QR Code" width="150"/>
-</a>
-<br>
-<br>
-<a href="https://f-droid.org/packages/org.jyutping.jyutping">
-        <img src="images/badge-fdroid-download.svg" alt="F-Droid badge" width="150"/>
-</a>
-<br>
-<a href="https://f-droid.org/packages/org.jyutping.jyutping">
-        <img src="images/qrcode-fdroid.png" alt="F-Droid QR Code" width="150"/>
-</a>
-<br>
-<br>
-更多下載方式請前往官網: https://jyutping.app/android
+| 项目 | 原版 0.68.0 | 本版 0.68.1-mak |
+|---|---|---|
+| 词库 | 185,711 条 | **216,839 条**（补入 rime-cantonese 与 Unihan 的生僻字词） |
+| 输入方案 | 26 键、26 键三拼、九键反查 | 上述之外**新增一套九键**：左上角反查键改为 **AA**，按一下直接出 `aa` 两个字母 |
+| 声调输入 | 打声调数字 | 九键**长按** AA/ABC/DEF/GHI/JKL/MNO 为当前音节定 1–6 声；短按仍是正常字母 |
+| 退格键 | 单击删一字 | **单击删一字 / 长按每 90ms 连删 / 左滑慢删或快删 / 右滑撤销 / 上滑清空**，三处退格键统一 |
+| 撤销 | 依赖系统撤销 | 输入法自己记账：**一次删除动作 = 一段**，右滑一次只还一段 |
+| 上滑清空 | — | **两档**：轻拉只退预览区（每 120ms 退一格），重拉整段清预览；预览空了才清已上屏文字 |
+| 读音筛选 | 展开页筛选 | 点读音**临时**筛选，可直接换读音，选字上屏自动解除；不做高亮 |
+| 简繁 | 候选栏简/繁键 + 设置项 | 简繁**只在候选栏那颗键上切**，设置里的「默认字形 / 是否显示该键」已删除；界面固定简体 |
+| 设置页 | 一条长列表 | **首页分类入口 + 二级分组卡片**（键盘 / 输入 / 候选与词库 / 关于） |
+| 关于页 | 原作者社交与问卷入口 | 只留小红书入口，附本版改动说明；链接类入口按需精简 |
 
-## 如何構建（How to build）
-前置要求（Build requirements）：
-- Android Studio 2026.1.3+
+**没有改变**：粤拼读音匹配规则、词库底层用字（仍是简体字形，繁体由转换生成）、键盘布局比例、输入法服务架构。
 
-倉庫體積比較大，建議加 `--depth` 來 clone：
-~~~bash
-git clone --depth 1 https://github.com/yuetyam/jyutping-android.git
-~~~
-先構建數據庫 (Prepare databases)：
-~~~bash
-# cd path/to/jyutping-android
+**怎么核对这张表**：本仓库保留了上游的完整提交历史，`master` 分支与上游 `master` 完全一致，
+本版的全部改动都在 `feature/makmaker78-v2` 分支（136 个文件，+37417 / −4117 行）。
+逐行差异可直接用 GitHub 的跨仓库对比查看：
+<https://github.com/yuetyam/jyutping-android/compare/master...makmaker78:feature/makmaker78-v2>
+
+> 关于 AA 键的取舍：`aa` 是粤语里最常用的长元音韵腹，原本要连按两次 `a` 所在的键。
+> 现在一次按下就出两个字母，代价是这一格不再是反查键 —— 需要反查的用户请选「九键反查」方案。
+
+---
+
+## 安装前必读
+
+- **包名与原版相同**（`org.jyutping.jyutping`），因此本版会与原版**争用同一个应用身份**。
+- 如果手机上已装官方版，因为签名不同，**不能直接覆盖安装**，需要先卸载官方版（会丢设置）。
+- 本版只是个人定制，**不发布到 Google Play / F-Droid 等商店**，请勿代为提交。
+
+---
+
+## 词库来源与许可
+
+| 数据 | 来源 | 许可 |
+|---|---|---|
+| 粤语词表 | [rime-cantonese](https://github.com/rime/rime-cantonese)（2026.08.10 版） | **CC BY 4.0**，已署名 |
+| 生僻字读音 | [Unicode Unihan](https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip) `kCantonese` | Unicode Terms of Use |
+| 简繁转换 | [OpenCC](https://github.com/BYVoid/OpenCC) 字表与词组表 | Apache-2.0 |
+| 项目源码 | 上游 yuetyam/jyutping-android | **CC0 1.0**（见 `COPYING.txt`） |
+
+完整记录、修改说明与逐项署名见 [`THIRD_PARTY_LEXICON_NOTICES.md`](THIRD_PARTY_LEXICON_NOTICES.md)。
+莞宝片（东莞 / 宝安 / 围头）粤语未收录 —— 没有找到许可允许再分发的公开词表，不编造读音。
+
+---
+
+## 构建
+
+前置：Android Studio 2026.1.3+、JDK 21。
+
+```bash
+git clone https://github.com/makmaker78/jyutping-android-mak.git
+cd jyutping-android-mak
+
+# 先生成数据库（首次约几分钟）
 cd ./preparing/
 ./gradlew run
-~~~
+cd ..
 
-跟住就可以用 Android Studio 開啓。
+./gradlew :app:assembleDebug
+```
 
-## 鳴謝（Credits）
-- [Rime-Cantonese](https://github.com/rime/rime-cantonese) (Cantonese Lexicon)
-- [OpenCC](https://github.com/BYVoid/OpenCC) (Traditional-Simplified Character Conversion)
-- [JetBrains](https://www.jetbrains.com/) (Licenses for Open Source Development)
+产物：`app/build/outputs/apk/debug/app-debug.apk`
 
-## 支持作者開發（Support this project）
-官網: https://jyutping.app/donate
+> 数据库 `app/src/main/assets/appdb.sqlite3` 约 91 MB，**不在仓库里**（`.gitignore` 已排除），
+> 必须跑 `preparing` 生成。生成脚本会读取 `preparing/src/main/resources/` 下的词表。
 
-愛發電: https://afdian.com/a/jyutping
+---
 
-Ko-fi: https://ko-fi.com/zheung
+## 致谢
 
-Patreon: https://patreon.com/bingzheung
+- 上游项目与原作者：[yuetyam/jyutping-android](https://github.com/yuetyam/jyutping-android)
+  （更早的仓库：[bingzheung/jyutping-android](https://github.com/bingzheung/jyutping-android)）
+- 其他平台版本：[iOS / macOS](https://github.com/yuetyam/jyutping) ·
+  [Windows](https://github.com/yuetyam/jyutping-windows) ·
+  [HarmonyOS](https://github.com/yuetyam/jyutping-harmony)
+- [Rime-Cantonese](https://github.com/rime/rime-cantonese)、[OpenCC](https://github.com/BYVoid/OpenCC)、
+  Unicode Unihan、[JetBrains](https://www.jetbrains.com/)（开源开发授权）
 
-PayPal: https://paypal.me/bingzheung
+原项目的捐赠入口属于原作者，与本版无关：<https://jyutping.app/donate>
 
-Bitcoin: `bc1qx5tjmlvq8ydmfzxt5fru7vqq0khjkhf2savheh`
+---
 
-<img src="images/sponsor.jpg" alt="WeChat Sponsor" width="180"/>
+## 许可
+
+本仓库**源代码**沿用上游的 **CC0 1.0 Universal**（见 `COPYING.txt`），可自由使用、修改与分发。
+
+需要注意 CC0 **只覆盖代码**，不覆盖：原作者的名称与标识、第三方词库数据、以及「Jyutping / 粤拼输入法」在应用商店中的身份。
+第三方数据的许可与署名义务见上表与 `THIRD_PARTY_LEXICON_NOTICES.md`。
