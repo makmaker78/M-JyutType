@@ -372,6 +372,10 @@ fun Modifier.backspaceGesture(
                                                 var completedByRelease: Boolean = false
                                                 var upwardOffsetAtRelease: Float = 0f
                                                 var lastLightDeleteAt: Long = 0L
+                                                // 这一次手势里是否已经退过预览区：
+                                                // 退过就说明这一滑的「清预览」额度已经用掉了，
+                                                // 抬手时不能再顺势把已上屏文字也一起清掉。
+                                                var didLightDelete: Boolean = false
                                                 while (isReleased.not()) {
                                                         // 与右滑同样的超时兜底，防止事件被系统吞掉后协程卡死
                                                         val event = withTimeoutOrNull(3000L) { awaitPointerEvent() }
@@ -420,6 +424,7 @@ fun Modifier.backspaceGesture(
                                                                                         // backspace() 在缓冲区分支里就是退一格拼音，
                                                                                         // 不会碰已经上屏的文字
                                                                                         service.backspace()
+                                                                                        didLightDelete = true
                                                                                         service.audioFeedback(SoundEffect.Delete)
                                                                                         service.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                                                                         lastLightDeleteAt = now
@@ -446,8 +451,8 @@ fun Modifier.backspaceGesture(
                                                         service.audioFeedback(SoundEffect.Delete)
                                                         service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
                                                         when {
-                                                                service.isBuffering.value -> {
-                                                                        // 重拉第一层：预览区整段清掉（不再一格一格）
+                                                                service.isBuffering.value || didLightDelete -> {
+                                                                        // 重拉第一层：预览区整段清掉（轻拉已经退光的也算这一层）
                                                                         service.clearBuffer()
                                                                 }
                                                                 service.hasInputContent() -> {
