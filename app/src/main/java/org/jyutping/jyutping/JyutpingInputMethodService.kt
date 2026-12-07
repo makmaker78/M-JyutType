@@ -591,6 +591,8 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 preferredTraditionalStandard.value = standard
                 if (characterStandard.value.isTraditional) {
                         characterStandard.value = standard
+                        // 繁體用戶改了字形標準，當前這排候選也要立刻跟著換
+                        refreshCandidatesForCurrentMark()
                 }
                 sharedPreferences.edit {
                         putInt(UserSettingsKey.TraditionalCharacterStandard, standard.identifier)
@@ -614,6 +616,19 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 sharedPreferences.edit {
                         putInt(UserSettingsKey.CharacterScriptVariant, value)
                 }
+                refreshCandidatesForCurrentMark()
+        }
+
+        /**
+         * 按當前編碼重算一次候選。
+         *
+         * 候選的文字在生成那一刻就固化成 [Candidate.text]，切完簡繁如果不重算，
+         * 屏幕上那排字還是舊字形 —— 用戶會覺得「按了沒反應、簡繁是假的」。
+         * 重新寫入 [pulses] 會走既有的查詢流程，用新的 [characterStandard] 重建候選。
+         */
+        private fun refreshCandidatesForCurrentMark() {
+                if (pulses.isEmpty()) return
+                pulses = pulses.toList()
         }
 
         fun toggleCharacterScriptVariant() {
@@ -1163,22 +1178,31 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          * 去聲調：`gei2` → `gei`；同讀音不同聲調合併為一項。
          */
         private fun refreshCandidateSyllables() {
-                val syllables: List<String> = candidates.value.asSequence()
+                val fresh: List<String> = candidates.value.asSequence()
                         .filter { it.isCantonese }
                         .map { candidate -> JyutpingSyllableTool.firstWithoutTone(candidate.lexicon.romanization) }
                         .filter { it.isNotEmpty() }
                         .distinct()
                         .toList()
-                candidateSyllables.value = syllables
                 val current: String? = syllableFilter.value
-                if (current != null && syllables.contains(current).not()) {
-                        syllableFilter.value = null
+                if (current == null) {
+                        candidateSyllables.value = fresh
+                        return
                 }
+                // 篩選進行中：左欄只增不減。
+                // 舊版這裡直接換成 fresh，只要候選因任何原因重新生成（換聲調、補字、
+                // 上屏前重算），fresh 就可能只剩當前這一個讀音 —— 左欄隨即縮成一項，
+                // 用戶再也點不到別的讀音，看起來就像「鎖死在這個篩選裡」。
+                val merged: List<String> = fresh + candidateSyllables.value.filterNot { fresh.contains(it) }
+                candidateSyllables.value = merged
         }
 
         /**
-         * 點擊左側讀音：同一個讀音再點一次即取消（回到全部）。
-         * 只更新顯示層狀態，不重算候選、不改輸入編碼。
+         * 點擊左側讀音：切換到該讀音的臨時篩選。
+         *
+         * - 點**別的**讀音 → 直接切過去（不要求先取消，這是本輪修復的重點）；
+         * - 再點**同一個**讀音 → 取消，回到「全部」；
+         * - 只改顯示層狀態，不重算候選、不動輸入編碼。
          */
         fun toggleSyllableFilter(syllable: String?) {
                 syllableFilter.value = if (syllable != null && syllableFilter.value == syllable) null else syllable
@@ -1189,6 +1213,20 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         fun clearSyllableFilter() {
                 syllableFilter.value = null
                 candidateSyllables.value = emptyList()
+        }
+
+        /**
+         * 上屏之後解除讀音篩選。
+         *
+         * 篩選是「這一輪選字」的臨時視圖，字一上屏它的使命就結束了：
+         * 留著會把下一個字的候選也按舊讀音過濾掉，用戶就得手動再點「全部」。
+         * 這裡只清篩選值，不清 [candidateSyllables]，避免左欄閃一下空白
+         * （候選重算時 [refreshCandidateSyllables] 會自然換成新列表）。
+         */
+        private fun releaseSyllableFilterAfterCommit() {
+                if (syllableFilter.value != null) {
+                        syllableFilter.value = null
+                }
         }
         //endregion
 
@@ -1754,6 +1792,8 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         fun selectCandidate(candidate: Candidate? = null, index: Int = 0) {
                 val item: Candidate = candidate ?: candidates.value.getOrNull(index) ?: return
                 commitTextAndRecord(item.text)
+                // 字上屏 = 這一輪選字結束，左欄的臨時讀音篩選同時解除（下一次點別的讀音不用先「回彈」）
+                releaseSyllableFilterAfterCommit()
                 if (item.isCantonese) {
                         selectedLexicons.add(item.lexicon)
                 } else {
