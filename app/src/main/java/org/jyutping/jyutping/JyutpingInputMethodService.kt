@@ -214,6 +214,29 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         val swipeHint: MutableStateFlow<SwipeHint?> by lazy { MutableStateFlow(null) }
 
         /**
+         * 退格键深上滑「清空光标前文字」之后进入待命：再单独上滑一次 = 清空历史。
+         *
+         * 这样把「删除」和「坐实删除」拆成两次手势，避免一次深滑就永久丢失内容：
+         * 第一次深滑写历史、可撤回；第二次上滑才把历史清掉，此后删除无法恢复。
+         */
+        val clearHistoryArmed: MutableStateFlow<Boolean> by lazy { MutableStateFlow(false) }
+        private var clearHistoryArmedUntil: Long = 0L
+
+        /** 深滑清屏后进入待命，6 秒内再次上滑才清历史；超时自动失效，避免隔很久误触。 */
+        fun armClearHistory() {
+                clearHistoryArmedUntil = System.currentTimeMillis() + 6000L
+                clearHistoryArmed.value = true
+        }
+
+        fun isClearHistoryArmed(): Boolean =
+                clearHistoryArmed.value && System.currentTimeMillis() < clearHistoryArmedUntil
+
+        fun disarmClearHistory() {
+                clearHistoryArmed.value = false
+                clearHistoryArmedUntil = 0L
+        }
+
+        /**
          * 手勢接管期間屏蔽按鍵自身的輸入動作。
          *
          * 鍵盤區上滑是「清空」而不是「打字」：手指下面的那顆鍵在自己的 pointerInput 裡
@@ -265,6 +288,17 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 currentInputConnection.commitText(text, 1)
                 committedLengthStack.addLast(text.length)
                 inputHistory.recordCommit(text)
+        }
+
+        /**
+         * 裸提交：写回文字但**不**写历史。
+         *
+         * 专供「撤回一步」把删掉的文字写回光标处使用。若这里也记一条 commit，
+         * 历史栈会变成「删除→恢复(算新提交)」，下一次撤回又把刚恢复的内容退掉，
+         * 出现「越撤越乱 / 一次把整段都恢复」的现象。撤回是不可记录的反向操作。
+         */
+        private fun commitTextWithoutRecord(text: CharSequence) {
+                currentInputConnection.commitText(text, 1)
         }
 
         override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -1761,6 +1795,20 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
 
         /**
+         * 退格键深上滑之后的「第二滑」：**只清空历史，不动输入框里的文字**。
+         *
+         * 深上滑走 [clearInputField]，被清掉的内容已经写进历史、还能下拉撤回；
+         * 用户再次上滑才调用本方法把历史抹掉 —— 此后那些删除再也恢复不了。
+         * 半透明红色气泡明确告知后果，避免误触。
+         */
+        fun clearHistoryOnly() {
+                inputHistory.clear()
+                committedLengthStack.clear()
+                clearHistoryArmed.value = false
+                showTransientHint(text = "历史已清空，删除无法恢复", destructive = true, durationMillis = 1400L)
+        }
+
+        /**
          * 读取光标之前的全部文字，供清屏记录历史。
          *
          * 采用「逐步放大读取长度」而不是一次读 10 万字符：多数输入框对单次读取长度有限制，
@@ -1909,12 +1957,16 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         return false
                 }
                 if (record.isDeletion) {
-                        commitTextAndRecord(record.text)
+                        // 裸提交：写回文字但不写历史，绝不产生「恢复又被当成新提交」的记录，
+                        // 更不会把更早删掉的段落一并带回来。
+                        commitTextWithoutRecord(record.text)
+                        disarmClearHistory()
                         showTransientHint(text = "已恢复「${previewOf(record.text)}」", destructive = false)
                         return true
                 }
                 val removed: Boolean = deleteCharactersBeforeCursor(record.text.length)
                 committedLengthStack.removeLastOrNull()
+                disarmClearHistory()
                 if (removed) {
                         showTransientHint(text = "已退回「${previewOf(record.text)}」", destructive = false)
                 } else {
@@ -1929,23 +1981,21 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          * @return 实际回退的步数。
          */
         fun undoAllSteps(): Int {
-                val steps: List<InputHistoryStack.Record> = inputHistory.drainAllSteps()
-                if (steps.isEmpty()) {
+                // 只恢复「栈顶连续的一段删除」，遇到上屏记录即停：
+                // 绝不跨段把之前删掉的文字一并写回。用裸提交，恢复的内容不写历史。
+                val texts: List<String> = inputHistory.drainRecentDeletions()
+                if (texts.isEmpty()) {
                         showTransientHint(text = "没有可撤回的步骤", destructive = false, durationMillis = 900L)
                         return 0
                 }
-                var count: Int = 0
-                for (record in steps) {
-                        if (record.isDeletion) {
-                                commitTextAndRecord(record.text)
-                                count += 1
-                        } else if (deleteCharactersBeforeCursor(record.text.length)) {
-                                count += 1
-                        }
+                // texts 是「新 → 旧」；在同一光标处反复插入时后写排左边，
+                // 所以按新→旧写回，最终顺序正好是「旧 → 新」，与原输入一致。
+                for (text in texts) {
+                        commitTextWithoutRecord(text)
                 }
-                committedLengthStack.clear()
-                showTransientHint(text = "已批量撤回 $count 步", destructive = false)
-                return count
+                disarmClearHistory()
+                showTransientHint(text = "已恢复 ${texts.size} 个字", destructive = false)
+                return texts.size
         }
 
         /** 气泡里的文字预览：太长就截断，避免气泡撑满键盘。 */

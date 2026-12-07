@@ -117,6 +117,24 @@ class InputHistoryStack {
                 return collected
         }
 
+        /**
+         * 只取出**栈顶连续的一段删除记录**，遇到第一条「上屏」记录立即停止并保留它。
+         *
+         * 返回顺序为「新 → 旧」。这样「删除第一段 → 上屏第二段 → 删除第二段」时，
+         * 批量撤回只会恢复第二段，不会跨过中间的上屏记录把第一段也带回来
+         * —— 这正是「一次右滑把两段都恢复」的根因。
+         */
+        fun drainRecentDeletions(): List<String> {
+                val collected: MutableList<String> = mutableListOf()
+                while (true) {
+                        val record: Record = records.lastOrNull() ?: break
+                        if (record.isDeletion.not()) break
+                        records.removeLast()
+                        collected.add(record.text)
+                }
+                return collected
+        }
+
         fun clear() {
                 records.clear()
         }

@@ -39,7 +39,6 @@ import org.jyutping.jyutping.keyboard.SettingsScreen
 import org.jyutping.jyutping.keyboard.SymbolicKeyboard
 import org.jyutping.jyutping.keyboard.SwipeActionOverlay
 import org.jyutping.jyutping.keyboard.TripleStrokeKeyboard
-import org.jyutping.jyutping.keyboard.keyboardUpSwipe
 import org.jyutping.jyutping.models.CompositionType
 import org.jyutping.jyutping.models.InputMethodMode
 import org.jyutping.jyutping.models.KeyboardForm
@@ -107,41 +106,12 @@ class ComposeKeyboardView(context: Context) : AbstractComposeView(context) {
                 val compositionType by ctx.compositionType.collectAsState()
                 val inputMethodMode by ctx.inputMethodMode.collectAsState()
                 val keyOffset by ctx.keyHeightOffset.collectAsState()
-                val inputKeyStyle by ctx.inputKeyStyle.collectAsState()
-                // 手勢只掛在正常輸入鍵盤上：展開候選頁、設定頁、方案選擇頁等自身要上下滾動，
-                // 掛上去會把 LazyColumn 的滾動搶走。
-                //
-                // 容器必須用 fillMaxWidth()（而非 fillMaxSize()）：輸入法窗口高度由內容決定，
-                // 寫成 fillMaxSize 會把鍵盤撐到整屏，內容只佔上面幾行、下面留一大片空白。
-                // 浮標層用 matchParentSize()，只對齊父層大小、不參與測量，不會反向撐高。
-                val isSwipeEnabled: Boolean = when (keyboardForm) {
-                        KeyboardForm.CandidateBoard,
-                        KeyboardForm.DetailInspecting,
-                        KeyboardForm.Settings,
-                        KeyboardForm.LayoutPicker,
-                        KeyboardForm.EmojiBoard,
-                        KeyboardForm.EditingPanel -> false
-                        else -> true
-                }
-                // 键盘上存在「上拉输入数字 / 符号」的按键时（数字行、按键样式选了带数字或带符号、
-                // 英文模式），浅档阈值必须大于按键自己的上拉距离（36dp），否则上滑清空会把上拉输入吃掉。
-                val hasPullKeys: Boolean = needsNumberRow ||
-                        inputKeyStyle.isClear.not() ||
-                        inputMethodMode.isABC ||
-                        keyboardForm != KeyboardForm.Primary
-                val swipeShallowDp: Float = if (hasPullKeys) 40f else 12f
-                val swipeDeepDp: Float = if (hasPullKeys) 84f else 48f
-                val keyboardRootModifier: Modifier = if (isSwipeEnabled) {
-                        Modifier.fillMaxWidth().keyboardUpSwipe(
-                                service = ctx,
-                                view = LocalView.current,
-                                shallowDp = swipeShallowDp,
-                                deepDp = swipeDeepDp
-                        )
-                } else {
-                        Modifier.fillMaxWidth()
-                }
-                Box(modifier = keyboardRootModifier) {
+                // 清空 / 撤回手势已全部集中到退格键（叉）上，键盘容器不再挂任何滑动手势：
+                // 这样既不会跟「上拉输入数字 / 符号」抢事件，也不会在键盘中间误触发清空。
+                // 容器用 fillMaxWidth()（而非 fillMaxSize()）：输入法窗口高度由内容决定，
+                // 写成 fillMaxSize 会把键盘撑到整屏、下面留一大片空白。
+                // 浮标层用 matchParentSize()，只对齐父层大小、不参与测量，不会反向撑高。
+                Box(modifier = Modifier.fillMaxWidth()) {
                 when (keyboardForm) {
                         KeyboardForm.Primary -> when (inputMethodMode) {
                                 // 26 键与三拼一行排 10 个键，单独放宽按键样式；九键、数字、符号键盘不在此作用域内

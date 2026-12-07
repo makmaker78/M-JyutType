@@ -25,9 +25,8 @@ import kotlin.math.absoluteValue
 /**
  * 退格键旧版滑动的档位枚举。
  *
- * 现行手势已经废除左右滑与上滑，这些档位不再有任何路径会被设置，
- * 恒为 [Idle]。保留定义只是因为 [BackspaceSwipeBanner] 与按键外观还在引用它，
- * 而它们只在档位非 [Idle] 时才绘制，于是自然全部静默。
+ * 现行手势已经废除横向滑动，这些档位不再有任何路径会被设置，恒为 [Idle]。
+ * 保留定义只是因为 [BackspaceSwipeOverlay] 与按键外观还在引用它。
  */
 enum class BackspaceSwipeMode {
         Idle,
@@ -38,9 +37,7 @@ enum class BackspaceSwipeMode {
 }
 
 /**
- * 退格键手势状态，仅供按键外观读取（按压态 / 长按态）。
- *
- * 滑动相关的字段保留但恒为默认值，避免删除字段时牵动三个按键组件的绘制代码。
+ * 退格键手势状态，仅供按键外观读取（按压态 / 长按态 / 清历史待命态）。
  */
 class BackspaceGestureState {
 
@@ -48,7 +45,7 @@ class BackspaceGestureState {
         var isPressing by mutableStateOf(false)
                 internal set
 
-        /** 手指已经离开按键原位（现行手势只用于"已取消"的视觉反馈） */
+        /** 手指离开按键原位（滑动中） */
         var isDragging by mutableStateOf(false)
                 internal set
 
@@ -56,19 +53,19 @@ class BackspaceGestureState {
         var isLongPressing by mutableStateOf(false)
                 internal set
 
-        /** 旧版短上滑待命态，已废弃，恒为 false */
+        /** 旧版待命态，恒为 false，保留给外观代码 */
         var isArmed by mutableStateOf(false)
                 internal set
 
-        /** 旧版长上滑清屏态，已废弃，恒为 false */
+        /** 深滑清屏后、可再次上滑清历史的待命态（外观染红提示） */
         var isClearing by mutableStateOf(false)
                 internal set
 
-        /** 旧版左右滑档位，已废弃，恒为 Idle */
+        /** 旧版滑动档位，恒为 Idle */
         var mode: BackspaceSwipeMode by mutableStateOf(BackspaceSwipeMode.Idle)
                 internal set
 
-        /** 旧版滑动进度，已废弃，恒为 0 */
+        /** 旧版滑动进度，恒为 0 */
         var progress by mutableFloatStateOf(0f)
                 internal set
 
@@ -77,7 +74,6 @@ class BackspaceGestureState {
                 isDragging = false
                 isLongPressing = false
                 isArmed = false
-                isClearing = false
                 mode = BackspaceSwipeMode.Idle
                 progress = 0f
         }
@@ -86,56 +82,68 @@ class BackspaceGestureState {
 @Composable
 fun rememberBackspaceGestureState(): BackspaceGestureState = remember { BackspaceGestureState() }
 
-/** 手势判定结果 */
-private enum class BackspacePhase {
-
-        /** 未滑动就抬起：删除一个字符 */
-        Tap,
-
-        /** 位移超过触摸阈值：取消，什么都不做 */
-        Cancelled,
-
-        /** 原地按住超过长按时限且未滑动：连续删除 */
-        LongPress
-}
-
-private const val longPressRepeatIntervalMillis: Long = 90L
-
-/** 下拉撤回的档位阈值（与键盘区上滑同一套数值）。 */
-private const val UNDO_SHALLOW_DP: Float = 12f
-private const val UNDO_DEEP_DP: Float = 48f
-private const val UNDO_TIMEOUT_MILLIS: Long = 3000L
-
-/** 判定为「下拉」时竖直分量必须明显大于横向分量。 */
+/** 判定为「竖直滑动」时，竖直分量必须明显大于横向分量。 */
 private const val VERTICAL_DOMINANCE: Float = 1.2f
 
+/** 判定为滑动的最小位移（超过系统 touchSlop 后再叠这个值，避免轻微手抖触发）。 */
+private const val SLOP_EXTRA_DP: Float = 4f
+
+/** 上滑档位（红色删除类）：浅档清预编辑，深档清光标前已上屏文字。 */
+private const val CLEAR_SHALLOW_DP: Float = 12f
+private const val CLEAR_DEEP_DP: Float = 48f
+
+/** 下拉档位（绿色撤回类）：浅档一步，深档批量。 */
+private const val UNDO_SHALLOW_DP: Float = 12f
+private const val UNDO_DEEP_DP: Float = 48f
+
+/** 手势事件等待上限，避免异常情况下协程悬挂。 */
+private const val GESTURE_TIMEOUT_MILLIS: Long = 3000L
+private const val longPressRepeatIntervalMillis: Long = 90L
+
+private enum class BackspaceLevel { None, Shallow, Deep }
+
+private enum class SwipeDir { Up, Down }
+
 /**
- * 退格键手势（现行规则）。
+ * 退格键（叉）手势 —— 全部清空 / 撤回动作都集中在这一颗键上。
  *
- * - 單擊：刪除一個字元
- * - 原地長按：每 90ms 連續刪除一個字元，直到抬手
- * - **向下拉**：淺檔撤回一步，深檔批量撤回（綠色浮標，抬手才執行）
- * - 其餘方向的滑動：直接取消，不執行任何操作
+ * # 单击 / 长按
+ * - 单击：删一个字符
+ * - 原地长按：每 90ms 连续删除一个字符，直到抬手
  *
- * 刪字本身的撤銷由 [JyutpingInputMethodService.backspace] /
- * [JyutpingInputMethodService.deleteCommittedCharacter] 內部記錄；
- * 清空由鍵盤區上滑承擔，撤回由本鍵下拉與工具欄撤回鍵承擔。
+ * # 上滑（红色删除类，浮标跟手，抬手才执行）
+ * - 浅滑（≥12dp）：清掉尚未上屏的预选 / 拼音缓冲，已上屏文字不动
+ * - 深滑（≥48dp）：清掉光标前已上屏文字，**写进历史、可下拉撤回**
+ * - 深滑执行后进入待命：**再单独上滑一次**（同为深滑）→ 清空历史，
+ *   此后那些删除无法再被撤回（浮标提示"清空历史"，红色）
  *
- * 注意：位移一律用 `positionChangeIgnoreConsumed()`。本手勢在第一階段就已經
- * `change.consume()` 過，後續若用 `positionChange()` 只會讀到 0。
+ * # 下拉（绿色撤回类，浮标跟手，抬手才执行）
+ * - 浅拉（≥12dp）：撤回一步
+ * - 深拉（≥48dp）：批量撤回
+ *
+ * # 关键实现约束
+ * 1. 所有位移一律用 `positionChangeIgnoreConsumed()`：第一阶段已 `change.consume()`，
+ *    普通 `positionChange()` 只会读到 0，手势会永远静默失效（Compose 1.12 实测）。
+ * 2. 单一 pointerInput 同时负责判定阶段与滑动阶段，内部先 consume，避免多个 modifier 抢事件。
+ * 3. 上滑认定后调用 [JyutpingInputMethodService.suppressKeyInput]，
+ *    抬手处理完再 [JyutpingInputMethodService.resumeKeyInput]，否则手指下的键会补打一个字。
  */
 fun Modifier.backspaceGesture(
         service: JyutpingInputMethodService,
         view: View,
         state: BackspaceGestureState
 ): Modifier = this.pointerInput(service) {
-        val touchSlop: Float = viewConfiguration.touchSlop
-        val longPressTimeoutMillis: Long = viewConfiguration.longPressTimeoutMillis
+        val slop: Float = viewConfiguration.touchSlop
+        val slopExtraPx: Float = SLOP_EXTRA_DP.dp.toPx()
+        val moveThreshold: Float = slop + slopExtraPx
+        val clearShallowPx: Float = CLEAR_SHALLOW_DP.dp.toPx()
+        val clearDeepPx: Float = CLEAR_DEEP_DP.dp.toPx()
         val undoShallowPx: Float = UNDO_SHALLOW_DP.dp.toPx()
         val undoDeepPx: Float = UNDO_DEEP_DP.dp.toPx()
+        val longPressTimeoutMillis: Long = viewConfiguration.longPressTimeoutMillis
 
         awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
+                val down = awaitFirstDown(requireUnconsumed = false)
                 state.reset()
                 state.isPressing = true
                 service.audioFeedback(SoundEffect.Delete)
@@ -144,155 +152,237 @@ fun Modifier.backspaceGesture(
                 var totalDx: Float = 0f
                 var totalDy: Float = 0f
 
-                // 階段一：在長按時限內分辨「單擊」還是「滑動」。
-                // 超時未抬起且未滑動 → 長按。
-                val phase: BackspacePhase = withTimeoutOrNull(longPressTimeoutMillis) {
-                        var result: BackspacePhase? = null
+                // 判定阶段：长按时限内分辨「单击 / 长按 / 滑动」。
+                // 超时未抬手且未滑动 → 长按连删；抬手未滑动 → 单击删除；
+                // 先滑动 → 按竖直分量占优判为「上滑」或「下拉」，并进入各自的浮标循环。
+                val decision: SwipeDecision = withTimeoutOrNull(longPressTimeoutMillis) {
+                        var result: SwipeDecision? = null
                         while (result == null) {
                                 val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull()
-                                if (change == null) {
-                                        result = BackspacePhase.Tap
-                                        break
-                                }
-                                if (change.changedToUpIgnoreConsumed()) {
-                                        result = BackspacePhase.Tap
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null || change.changedToUpIgnoreConsumed()) {
+                                        result = SwipeDecision.Tap
                                         break
                                 }
                                 val delta = change.positionChangeIgnoreConsumed()
                                 totalDx += delta.x
                                 totalDy += delta.y
                                 change.consume()
-                                // 任意方向位移超過系統觸摸閾值，一律視為滑動
-                                if (totalDx.absoluteValue > touchSlop || totalDy.absoluteValue > touchSlop) {
-                                        result = BackspacePhase.Cancelled
+                                if (totalDx.absoluteValue > moveThreshold || totalDy.absoluteValue > moveThreshold) {
+                                        val isVertical: Boolean =
+                                                totalDy.absoluteValue >= totalDx.absoluteValue * VERTICAL_DOMINANCE
+                                        result = if (isVertical) {
+                                                if (totalDy < 0f) SwipeDecision.Swipe(SwipeDir.Up, totalDy)
+                                                else SwipeDecision.Swipe(SwipeDir.Down, totalDy)
+                                        } else {
+                                                // 横向滑动：取消，什么都不做
+                                                SwipeDecision.Cancel
+                                        }
                                 }
                         }
                         result
-                } ?: BackspacePhase.LongPress
+                } ?: SwipeDecision.LongPress
 
-                when (phase) {
-                        BackspacePhase.Tap -> {
+                when (decision) {
+                        SwipeDecision.Tap -> {
                                 state.isPressing = false
                                 service.backspace()
                         }
-                        BackspacePhase.Cancelled -> {
+                        SwipeDecision.Cancel -> {
                                 state.isPressing = false
                                 state.isDragging = true
-                                val isDownward: Boolean = totalDy > 0f &&
-                                        totalDy.absoluteValue >= totalDx.absoluteValue * VERTICAL_DOMINANCE
-                                if (isDownward) {
-                                        runUndoDownSwipe(
-                                                service = service,
-                                                view = view,
-                                                downId = null,
-                                                initialDy = totalDy,
-                                                shallowPx = undoShallowPx,
-                                                deepPx = undoDeepPx
-                                        )
-                                } else {
-                                        // 其餘方向的滑動：不刪字、不清屏、不撤回，等手指抬起後結束。
-                                        waitForUpOrCancellation()
-                                }
+                                waitForUpOrCancellation()
                                 state.isDragging = false
                         }
-                        BackspacePhase.LongPress -> {
+                        SwipeDecision.LongPress -> {
                                 state.isLongPressing = true
                                 service.hapticFeedback(view, HapticFeedbackConstants.LONG_PRESS)
-                                // 先立即刪一個，讓手感與單擊一致；之後每 90ms 一個
                                 service.deleteCommittedCharacter()
                                 var isFinished: Boolean = false
                                 while (isFinished.not()) {
-                                        // 借 withTimeoutOrNull 驅動節拍：按住不動時沒有事件，
-                                        // 靠超時繼續刪；有事件則判斷是否抬手或滑動。
-                                        val outcome: Pair<Boolean, Boolean>? = withTimeoutOrNull(longPressRepeatIntervalMillis) {
-                                                var isUp: Boolean = false
-                                                var isMoved: Boolean = false
-                                                while (isUp.not() && isMoved.not()) {
-                                                        val event = awaitPointerEvent()
-                                                        val change = event.changes.firstOrNull()
-                                                        if (change == null) {
-                                                                isUp = true
-                                                                break
+                                        val outcome: Pair<Boolean, Boolean>? =
+                                                withTimeoutOrNull(longPressRepeatIntervalMillis) {
+                                                        var isUp: Boolean = false
+                                                        var isMoved: Boolean = false
+                                                        while (isUp.not() && isMoved.not()) {
+                                                                val event = awaitPointerEvent()
+                                                                val change = event.changes.firstOrNull { it.id == down.id }
+                                                                if (change == null) {
+                                                                        isUp = true
+                                                                        break
+                                                                }
+                                                                val delta = change.positionChangeIgnoreConsumed()
+                                                                if ((delta.x * delta.x + delta.y * delta.y) > (slop * slop)) {
+                                                                        isMoved = true
+                                                                }
+                                                                change.consume()
+                                                                if (change.changedToUpIgnoreConsumed()) isUp = true
                                                         }
-                                                        val delta = change.positionChangeIgnoreConsumed()
-                                                        if (delta.getDistance() > touchSlop) {
-                                                                isMoved = true
-                                                        }
-                                                        change.consume()
-                                                        if (change.changedToUpIgnoreConsumed()) {
-                                                                isUp = true
-                                                        }
+                                                        isUp to isMoved
                                                 }
-                                                isUp to isMoved
-                                        }
                                         if (outcome == null) {
-                                                // 一個節拍內沒有任何事件：繼續連刪
                                                 service.audioFeedback(SoundEffect.Delete)
                                                 service.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                                 service.deleteCommittedCharacter()
                                                 continue
                                         }
-                                        val isUp: Boolean = outcome.first
-                                        val isMoved: Boolean = outcome.second
-                                        // 長按過程中一旦滑動立即停止，不再繼續刪
-                                        if (isUp || isMoved) {
-                                                isFinished = true
-                                        }
+                                        if (outcome.first || outcome.second) isFinished = true
                                 }
                                 state.isLongPressing = false
                                 state.isPressing = false
+                        }
+                        is SwipeDecision.Swipe -> {
+                                state.isPressing = false
+                                state.isDragging = true
+                                // 手势一旦认定，屏蔽按键自身输入，避免抬手那一下又打一个字。
+                                service.suppressKeyInput()
+                                when (decision.dir) {
+                                        SwipeDir.Up -> runUpSwipe(
+                                                service, view, down.id, decision.initialDy,
+                                                clearShallowPx, clearDeepPx, state
+                                        )
+                                        SwipeDir.Down -> runDownSwipe(
+                                                service, view, down.id, decision.initialDy,
+                                                undoShallowPx, undoDeepPx
+                                        )
+                                }
+                                service.resumeKeyInput()
+                                state.isDragging = false
                         }
                 }
         }
 }
 
+private sealed class SwipeDecision {
+        object Tap : SwipeDecision()
+        object Cancel : SwipeDecision()
+        object LongPress : SwipeDecision()
+        data class Swipe(val dir: SwipeDir, val initialDy: Float) : SwipeDecision()
+}
+
 /**
- * 退格键「向下拉」的后半段：浅档撤一步、深档批量撤回，绿色浮标，抬手才执行。
+ * 上滑后半段（红色）。
  *
- * 必须在 [AwaitPointerEventScope] 内调用。位移用 `positionChangeIgnoreConsumed()`：
- * 第一阶段已经 `change.consume()` 过，普通 `positionChange()` 只会返回 0。
+ * 若进入时 [JyutpingInputMethodService.isClearHistoryArmed] 为真，说明上一步深滑已清屏并进入待命，
+ * 这一次上滑（浅档即可）执行「清空历史」；否则按浅 / 深档执行清预编辑 / 清屏。
  */
-private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.runUndoDownSwipe(
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.runUpSwipe(
         service: JyutpingInputMethodService,
         view: View,
-        downId: androidx.compose.ui.input.pointer.PointerId?,
+        downId: androidx.compose.ui.input.pointer.PointerId,
         initialDy: Float,
         shallowPx: Float,
-        deepPx: Float
+        deepPx: Float,
+        state: BackspaceGestureState
 ) {
+        val isClearingHistory: Boolean = service.isClearHistoryArmed()
         var totalDy: Float = initialDy
-        var isDeep: Boolean = totalDy >= deepPx
-        var isShallow: Boolean = totalDy >= shallowPx
+        var level: BackspaceLevel = BackspaceLevel.None
         var released: Boolean = false
         while (released.not()) {
-                val event = withTimeoutOrNull(UNDO_TIMEOUT_MILLIS) { awaitPointerEvent() } ?: break
-                val change = event.changes.firstOrNull { downId == null || it.id == downId } ?: break
+                val event = withTimeoutOrNull(GESTURE_TIMEOUT_MILLIS) { awaitPointerEvent() } ?: break
+                val change = event.changes.firstOrNull { it.id == downId } ?: break
                 totalDy += change.positionChangeIgnoreConsumed().y
                 change.consume()
-                val nextDeep: Boolean = totalDy >= deepPx
-                val nextShallow: Boolean = totalDy >= shallowPx
-                if ((nextDeep && isDeep.not()) || (nextShallow && isShallow.not())) {
+                service.suppressKeyInput()
+                val distance: Float = -totalDy
+                val next: BackspaceLevel = when {
+                        isClearingHistory && distance >= shallowPx -> BackspaceLevel.Deep
+                        isClearingHistory.not() && distance >= deepPx -> BackspaceLevel.Deep
+                        isClearingHistory.not() && distance >= shallowPx -> BackspaceLevel.Shallow
+                        else -> BackspaceLevel.None
+                }
+                if (next != level && next != BackspaceLevel.None) {
                         service.hapticFeedback(view, HapticFeedbackConstants.CLOCK_TICK)
                 }
-                isDeep = nextDeep
-                isShallow = nextShallow
+                level = next
                 service.swipeHint.value = when {
-                        isDeep -> SwipeHint(text = "松手批量撤回", destructive = false, x = change.position.x, y = change.position.y)
-                        isShallow -> SwipeHint(text = "松手撤回一步", destructive = false, x = change.position.x, y = change.position.y)
+                        isClearingHistory && level == BackspaceLevel.Deep -> SwipeHint(
+                                text = "松手清空历史（删除不可恢复）", destructive = true,
+                                x = change.position.x, y = change.position.y
+                        )
+                        level == BackspaceLevel.Deep -> SwipeHint(
+                                text = "松手清空光标前文字", destructive = true,
+                                x = change.position.x, y = change.position.y
+                        )
+                        level == BackspaceLevel.Shallow -> SwipeHint(
+                                text = "松手清空拼音", destructive = true,
+                                x = change.position.x, y = change.position.y
+                        )
                         else -> null
                 }
                 if (change.changedToUpIgnoreConsumed()) released = true
         }
         when {
-                isDeep -> {
+                isClearingHistory && level == BackspaceLevel.Deep -> {
                         service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
-                        service.undoAllSteps()
+                        service.clearHistoryOnly()
                 }
-                isShallow -> {
+                level == BackspaceLevel.Shallow -> {
+                        service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                        service.clearBuffer()
+                        service.showTransientHint(text = "已清空拼音", destructive = true, durationMillis = 700L)
+                }
+                level == BackspaceLevel.Deep -> {
+                        service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                        // 写历史、可撤回；并把「再滑一次清历史」置为待命
+                        service.clearInputField()
+                        service.armClearHistory()
+                        state.isClearing = true
+                        service.showTransientHint(text = "已清空，再次上滑可清空历史", destructive = true, durationMillis = 1200L)
+                }
+                else -> service.swipeHint.value = null
+        }
+}
+
+/**
+ * 下拉后半段（绿色撤回）：浅档撤一步、深档批量撤回，抬手才执行。
+ */
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.runDownSwipe(
+        service: JyutpingInputMethodService,
+        view: View,
+        downId: androidx.compose.ui.input.pointer.PointerId,
+        initialDy: Float,
+        shallowPx: Float,
+        deepPx: Float
+) {
+        var totalDy: Float = initialDy
+        var level: BackspaceLevel = BackspaceLevel.None
+        var released: Boolean = false
+        while (released.not()) {
+                val event = withTimeoutOrNull(GESTURE_TIMEOUT_MILLIS) { awaitPointerEvent() } ?: break
+                val change = event.changes.firstOrNull { it.id == downId } ?: break
+                totalDy += change.positionChangeIgnoreConsumed().y
+                change.consume()
+                val next: BackspaceLevel = when {
+                        totalDy >= deepPx -> BackspaceLevel.Deep
+                        totalDy >= shallowPx -> BackspaceLevel.Shallow
+                        else -> BackspaceLevel.None
+                }
+                if (next != level && next != BackspaceLevel.None) {
+                        service.hapticFeedback(view, HapticFeedbackConstants.CLOCK_TICK)
+                }
+                level = next
+                service.swipeHint.value = if (level == BackspaceLevel.None) {
+                        null
+                } else {
+                        SwipeHint(
+                                text = if (level == BackspaceLevel.Deep) "松手批量撤回" else "松手撤回一步",
+                                destructive = false,
+                                x = change.position.x, y = change.position.y
+                        )
+                }
+                if (change.changedToUpIgnoreConsumed()) released = true
+        }
+        when (level) {
+                BackspaceLevel.Shallow -> {
                         service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
                         service.undoLastStep()
                 }
-                else -> service.swipeHint.value = null
+                BackspaceLevel.Deep -> {
+                        service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                        service.undoAllSteps()
+                }
+                BackspaceLevel.None -> service.swipeHint.value = null
         }
 }
