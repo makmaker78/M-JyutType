@@ -205,13 +205,11 @@
     <string name="about_changelog_heading">關於呢個版本</string>
     <string name="about_update_heading">相對原版改咗乜</string>
     <string name="about_update_subtitle">喺原項目基礎上做嘅增加同修改</string>
-    <string name="about_update_body">輸入方案：26 鍵、26 鍵三拼、粵拼九鍵，並新增九鍵反查&#10;詞庫擴充並支援在線熱詞更新，反查碼表補回&#10;候選展開頁可按讀音篩選，修復部分常用字候選缺失&#10;長按字母鍵直接綁定聲調&#10;鍵盤區上滑清空（紅色提示），退格鍵或撤回鍵下拉撤回（綠色提示）&#10;新增換行鍵，工具列加入撤回鍵同簡繁切換</string>
+    <string name="about_update_body">退格鍵手勢：左滑逐字刪除、下拉逐條撤回、上滑清空&#10;刪除與清空可逐步撤回（撤回歷史）&#10;長按字母鍵直接綁定聲調&#10;九鍵候選補全與讀音篩選改進&#10;工具列加入撤回鍵同簡繁切換</string>
     <string name="about_app_heading">關於本應用</string>
     <string name="about_app_subtitle">原項目、協議與致謝</string>
     <string name="about_app_body">基於 yuetyam 開源嘅粵拼輸入法（v0.68.0，CC0-1.0）二次開發，本版為個人定製版，與原作者並無隸屬關係。&#10;&#10;粵語詞庫來自 rime-cantonese（CC BY 4.0）同 Unicode Unihan，版權歸各詞表作者所有。原始碼沿用原項目協議公開。</string>
-    <string name="about_rednote_heading">小紅書</string>
-    <string name="about_rednote_body">喺小紅書關注作者，獲取更新同使用說明</string>
-    <string name="about_rednote_label">打開我嘅小紅書主頁</string>
+    <string name="about_rednote_label">小紅書主頁</string>
     <string name="about_footer">原項目作者 yuetyam · 本版修改 mak</string>
     <string name="about_changelog_body">基於 yuetyam 開源嘅粵拼輸入法（v0.68.0）二次開發嘅定制版。&#10;&#10;• 詞庫擴充至 216,839 條，支援在線熱詞更新&#10;• 退格手勢：左滑刪字、右滑撤銷、上滑清屏&#10;• 聲調快捷：長按 AA/ABC/DEF/GHI/JKL/MNO 對應聲調 1-6&#10;• 候選「更多」頁加入讀音篩選（按首音節、唔帶聲調數字）&#10;• 主鍵盤補咗獨立換行鍵&#10;• 26鍵同三拼加大按鍵、默認靜音同九鍵&#10;• 移除反查功能縮細體積；署名：Modified by mak&#10;&#10;多謝 yuetyam 開源原項目。</string>
     <string name="settings_section_tone_shortcut">聲調快捷</string>

@@ -109,20 +109,6 @@ import kotlin.math.roundToInt
 import kotlin.properties.Delegates
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * 滑動手勢的跟手提示。
- *
- * [destructive] 決定顏色語義：true = 刪除類（紅），false = 撤回類（綠）。
- * [x] / [y] 是指針相對鍵盤容器的座標，用來讓浮標貼著手指走；
- * 為 null 時退回顯示在鍵盤頂部居中。
- */
-data class SwipeHint(
-        val text: String,
-        val destructive: Boolean,
-        val x: Float? = null,
-        val y: Float? = null
-)
-
 class JyutpingInputMethodService: LifecycleInputMethodService(),
         ViewModelStoreOwner,
         SavedStateRegistryOwner {
@@ -210,9 +196,6 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         private val inputHistory: InputHistoryStack = InputHistoryStack()
 
 
-        /** 滑動手勢的跟手浮標狀態；null 表示不顯示。 */
-        val swipeHint: MutableStateFlow<SwipeHint?> by lazy { MutableStateFlow(null) }
-
         /**
          * 退格键深上滑「清空光标前文字」之后进入待命：再单独上滑一次 = 清空历史。
          *
@@ -263,23 +246,6 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
 
         private val isKeyInputSuppressed: Boolean
                 get() = System.currentTimeMillis() < keyInputSuppressedUntil
-
-        private var hintClearTask: Runnable? = null
-        private val hintHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
-
-        /**
-         * 弹一个会自动消失的提示气泡（红色 = 删除类，绿色 = 撤回类）。
-         *
-         * 点完撤回必须有可见反馈：原实现只在手势层联动提示，
-         * 轻点成功或失败都没有任何视觉变化，用户自然认为按键是坏的。
-         */
-        fun showTransientHint(text: String, destructive: Boolean, durationMillis: Long = 1200L) {
-                swipeHint.value = SwipeHint(text = text, destructive = destructive)
-                hintClearTask?.let { task -> hintHandler.removeCallbacks(task) }
-                val task: Runnable = Runnable { swipeHint.value = null }
-                hintClearTask = task
-                hintHandler.postDelayed(task, durationMillis)
-        }
 
         /**
          * 统一提交入口：项目中所有 commitText 都经由这里，保证每次提交都记录长度与内容。
@@ -1805,7 +1771,6 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 inputHistory.clear()
                 committedLengthStack.clear()
                 clearHistoryArmed.value = false
-                showTransientHint(text = "历史已清空，删除无法恢复", destructive = true, durationMillis = 1400L)
         }
 
         /**
@@ -1952,26 +1917,17 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          * @return true 表示确实回退了一步。
          */
         fun undoLastStep(): Boolean {
-                val record: InputHistoryStack.Record = inputHistory.popLastStep() ?: run {
-                        showTransientHint(text = "没有可撤回的步骤", destructive = false, durationMillis = 900L)
-                        return false
-                }
+                val record: InputHistoryStack.Record = inputHistory.popLastStep() ?: return false
                 if (record.isDeletion) {
                         // 裸提交：写回文字但不写历史，绝不产生「恢复又被当成新提交」的记录，
                         // 更不会把更早删掉的段落一并带回来。
                         commitTextWithoutRecord(record.text)
                         disarmClearHistory()
-                        showTransientHint(text = "已恢复「${previewOf(record.text)}」", destructive = false)
                         return true
                 }
                 val removed: Boolean = deleteCharactersBeforeCursor(record.text.length)
                 committedLengthStack.removeLastOrNull()
                 disarmClearHistory()
-                if (removed) {
-                        showTransientHint(text = "已退回「${previewOf(record.text)}」", destructive = false)
-                } else {
-                        showTransientHint(text = "这一处无法退回", destructive = false, durationMillis = 900L)
-                }
                 return removed
         }
 
@@ -1984,25 +1940,14 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 // 只恢复「栈顶连续的一段删除」，遇到上屏记录即停：
                 // 绝不跨段把之前删掉的文字一并写回。用裸提交，恢复的内容不写历史。
                 val texts: List<String> = inputHistory.drainRecentDeletions()
-                if (texts.isEmpty()) {
-                        showTransientHint(text = "没有可撤回的步骤", destructive = false, durationMillis = 900L)
-                        return 0
-                }
+                if (texts.isEmpty()) return 0
                 // texts 是「新 → 旧」；在同一光标处反复插入时后写排左边，
                 // 所以按新→旧写回，最终顺序正好是「旧 → 新」，与原输入一致。
                 for (text in texts) {
                         commitTextWithoutRecord(text)
                 }
                 disarmClearHistory()
-                showTransientHint(text = "已恢复 ${texts.size} 个字", destructive = false)
                 return texts.size
-        }
-
-        /** 气泡里的文字预览：太长就截断，避免气泡撑满键盘。 */
-        private fun previewOf(text: String, limit: Int = 4): String {
-                val cleaned: String = text.replace("\n", " ")
-                val short: String = if (cleaned.length <= limit) cleaned else cleaned.take(limit) + "…"
-                return if (short.isBlank()) "上一步" else short
         }
 
         /**

@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jyutping.jyutping.JyutpingInputMethodService
 import org.jyutping.jyutping.R
-import org.jyutping.jyutping.keyboard.BackspaceSwipeOverlay
 import org.jyutping.jyutping.keyboard.backspaceGesture
 import org.jyutping.jyutping.keyboard.rememberBackspaceGestureState
 import org.jyutping.jyutping.presets.PresetColor
@@ -87,10 +86,5 @@ fun EditingPanelBackspaceKey(modifier: Modifier) {
                                 maxLines = 1
                         )
                 }
-                BackspaceSwipeOverlay(
-                        mode = gestureState.mode,
-                        progress = gestureState.progress,
-                        shape = keyShape
-                )
         }
 }

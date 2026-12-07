@@ -37,7 +37,6 @@ import org.jyutping.jyutping.keyboard.NumericKeyboard
 import org.jyutping.jyutping.keyboard.PhysicalKeyboardCandidateBar
 import org.jyutping.jyutping.keyboard.SettingsScreen
 import org.jyutping.jyutping.keyboard.SymbolicKeyboard
-import org.jyutping.jyutping.keyboard.SwipeActionOverlay
 import org.jyutping.jyutping.keyboard.TripleStrokeKeyboard
 import org.jyutping.jyutping.models.CompositionType
 import org.jyutping.jyutping.models.InputMethodMode
@@ -152,7 +151,6 @@ class ComposeKeyboardView(context: Context) : AbstractComposeView(context) {
                         KeyboardForm.EmojiBoard -> EmojiBoard(height = keyboardHeight(keyOffset, needsNumberRow))
                         KeyboardForm.EditingPanel -> EditingPanel(height = keyboardHeight(keyOffset, needsNumberRow))
                 }
-                        Box(modifier = Modifier.matchParentSize()) { SwipeActionOverlay() }
                 }
         }
 

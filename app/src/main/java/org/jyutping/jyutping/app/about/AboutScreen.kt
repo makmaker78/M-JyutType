@@ -18,8 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import org.jyutping.jyutping.BuildConfig
 import org.jyutping.jyutping.R
 import org.jyutping.jyutping.app.AppMaster
-import org.jyutping.jyutping.app.common.WebLinkLabel
 import org.jyutping.jyutping.presets.PresetColor
 
 /**
@@ -87,24 +87,41 @@ fun AboutScreen() {
                                 )
                         }
                 }
-                item {
-                        SectionCard(title = stringResource(id = R.string.about_rednote_heading)) {
-                                Column {
-                                        Text(
-                                                text = stringResource(id = R.string.about_rednote_body),
-                                                color = colorScheme.onBackground.copy(alpha = 0.55f),
-                                                fontSize = 13.sp,
-                                                modifier = Modifier.padding(bottom = 6.dp)
-                                        )
-                                        WebLinkLabel(
-                                                icon = Icons.Outlined.Public,
-                                                text = stringResource(id = R.string.about_rednote_label),
-                                                uri = AppMaster.redNoteAddress
-                                        )
-                                }
-                        }
-                }
+                item { RedNoteLink() }
                 item { FooterCredit() }
+        }
+}
+
+/**
+ * 小红书入口：一条安静的链接行。
+ *
+ * 不再做成「标题 + 说明 + 大图标」的卡片 —— 一行小字加一个极淡的跳转箭头就够了，
+ * 视觉重量和底部致谢行一致，不抢页面。
+ */
+@Composable
+private fun RedNoteLink() {
+        val uriHandler = LocalUriHandler.current
+        Row(
+                modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(color = cardBackground())
+                        .clickable { uriHandler.openUri(AppMaster.redNoteAddress) }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+        ) {
+                Text(
+                        text = stringResource(id = R.string.about_rednote_label),
+                        color = colorScheme.onBackground.copy(alpha = 0.72f),
+                        fontSize = 13.sp
+                )
+                Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = colorScheme.onBackground.copy(alpha = 0.35f)
+                )
         }
 }
 
@@ -220,27 +237,6 @@ private fun FoldCard(
                                 content()
                         }
                 }
-        }
-}
-
-/** 普通小标题卡片（用于链接、小红书占位）。 */
-@Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
-        Column(
-                modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(color = cardBackground())
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-                Text(
-                        text = title,
-                        color = colorScheme.onBackground.copy(alpha = 0.45f),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                )
-                content()
         }
 }
 

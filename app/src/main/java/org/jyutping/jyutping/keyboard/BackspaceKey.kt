@@ -68,11 +68,5 @@ fun BackspaceKey(modifier: Modifier) {
                         modifier = Modifier.size(22.dp),
                         tint = iconTint
                 )
-                // 左右滑动时整键染色 + 方向箭头 + 档位进度，覆盖在图标之上
-                BackspaceSwipeOverlay(
-                        mode = gestureState.mode,
-                        progress = gestureState.progress,
-                        shape = keyShape
-                )
         }
 }
