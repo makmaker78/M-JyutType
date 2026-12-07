@@ -240,25 +240,37 @@ private fun FoldCard(
         }
 }
 
-/** 逐条项目符号：正文按换行拆行，每行前加一个小圆点。 */
+/**
+ * 更新说明正文：每条两行——标题（含冒号）+ 内容。
+ *
+ * 资源里用空行（\n\n）分隔条目、条目内用单个换行分隔标题与正文，
+ * 这里按空行切条，再把首行渲染成加粗标题、其余行渲染成浅色正文。
+ * 不用项目符号：条目一多，圆点反而把版面切碎。
+ */
 @Composable
 private fun BulletBody(text: String) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                text.split("\n").filter { it.isNotBlank() }.forEach { line ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                        modifier = Modifier
-                                                .padding(top = 7.dp)
-                                                .size(4.dp)
-                                                .clip(CircleShape)
-                                                .background(PresetColor.blue.copy(alpha = 0.55f))
-                                )
+        val items: List<String> = text.split("\n\n").map { it.trim() }.filter { it.isNotBlank() }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items.forEach { item ->
+                        val lines: List<String> = item.split("\n")
+                        val title: String = lines.firstOrNull().orEmpty()
+                        val body: String = lines.drop(1).joinToString("\n").trim()
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                        text = line.trim(),
-                                        color = colorScheme.onBackground.copy(alpha = 0.82f),
+                                        text = title,
+                                        color = colorScheme.onBackground,
                                         fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                         lineHeight = 20.sp
                                 )
+                                if (body.isNotEmpty()) {
+                                        Text(
+                                                text = body,
+                                                color = colorScheme.onBackground.copy(alpha = 0.72f),
+                                                fontSize = 12.5.sp,
+                                                lineHeight = 19.sp
+                                        )
+                                }
                         }
                 }
         }

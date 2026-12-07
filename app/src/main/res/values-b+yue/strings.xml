@@ -25,14 +25,14 @@
     <string name="guide_structure_reverse_lookup_heading">用拆字输入反查粤拼</string>
     <string name="guide_structure_reverse_lookup_body">拆字例如【林 = 木, 木】，以 q 开始，再输入两个字嘅粤拼: qmukmuk → 林。</string>
     <string name="guide_layouts_heading">四套输入方案</string>
-    <string name="guide_layouts_body">26 键：全键盘直接打粤拼&#10;26 键三拼：每字最多三码&#10;粤拼九键：九宫格按字母分组&#10;九键反查：左上角 R / V / X / Q 反查</string>
+    <string name="guide_layouts_body">26 键：全键盘直接打粤拼\n26 键三拼：每字最多三码\n粤拼九键：九宫格按字母分组\n九键反查：左上角 R / V / X / Q 反查</string>
     <string name="guide_layouts_note">在工具列的键盘图标里切换方案，选中后自动回到输入介面</string>
     <string name="guide_abbreviated_input_heading">简拼</string>
     <string name="guide_abbreviated_input_row1">首字母简拼，例如 nh → 你好。</string>
     <string name="guide_abbreviated_input_row2">部分简拼，例如 nhou / neih → 你好。</string>
     <string name="guide_stroke_reverse_lookup_examples">笔画输入</string>
     <string name="guide_tones_input_heading">声调输入</string>
-    <string name="guide_tones_input_body">v = 1 阴平， vv = 4 阳平&#10;x = 2 阴上， xx = 5 阳上&#10;q = 3 阴去， qq = 6 阳去</string>
+    <string name="guide_tones_input_body">v = 1 阴平， vv = 4 阳平\nx = 2 阴上， xx = 5 阳上\nq = 3 阴去， qq = 6 阳去</string>
     <string name="guide_tones_input_examples">例: sinq = sin3(线), sinqq = sin6(羡)</string>
     <string name="home_label_more_introductions">更多介绍</string>
     <string name="screen_title_introductions">更多介绍</string>
@@ -205,10 +205,10 @@
     <string name="about_changelog_heading">关于呢个版本</string>
     <string name="about_update_heading">相对原版改咗乜</string>
     <string name="about_update_subtitle">基于 yuetyam 开源粤拼输入法 0.68.0 嘅二次修改</string>
-    <string name="about_update_body">设置页重做：首页分类入口（键盘、输入、候选与词库、关于）加二级分组卡片，代替原本一条长列表&#10;退格键手势：轻点删字、长按连删、左滑慢删或快删、右滑撤销、上滑清空&#10;删除可以撤：每次删除动作记一段，右滑一次还返一段；输入框空咗再上滑，先至清空撤销记录&#10;九键键盘：反查键改做 AA 元音键，一按带出 aa / oe / eo，少按几下&#10;声调快捷：九键长按 AA、ABC、DEF、GHI、JKL、MNO，为当前音节定 1–6 声&#10;简繁：默认简体，简、繁键可以收埋，默认字形可以拣；界面文字同读音匹配唔受影响&#10;候选：更多页点读音临时筛选，选字就恢复；九键拣音之后唔会再漏单字&#10;词库：扩到 216,839 条并支持在线更新；加咗独立「换行」键；界面文字统一简体</string>
+    <string name="about_update_body">设置页：\n首页按「键盘、输入、候选与词库、关于」分类，二级页改用分组卡片，代替原本一条长列表。\n\n退格手势：\n轻点删一个字、长按连删、左滑慢删或快删、右滑撤销、上滑清空。\n\n删除可以撤：\n每次删除动作记一段，右滑一次只还一段；输入框空咗再上滑，先至清空撤销记录。\n\n四套输入方案：\n26 键、26 键三拼、粤拼九键，加多套「九键反查」，保留原版左上角 R / V / X / Q。\n\nAA 键：\naa 系粤语最常用嘅长元音韵腹。九键左上角由反查改做 AA，一按直接打出 aa 两个字母，打字少按好多次。\n\n声调快捷：\n九键长按 AA、ABC、DEF、GHI、JKL、MNO，为当前音节定 1–6 声。\n\n读音筛选：\n更多页点读音临时筛选，选字就恢复；九键按音拣字之后唔会再漏单字。\n\n词库：\n扩到 216,839 条，支持在线更新；加咗独立「换行」键。</string>
     <string name="about_app_heading">关于本应用</string>
     <string name="about_app_subtitle">原项目、协议与致谢</string>
-    <string name="about_app_body">基于 yuetyam 开源嘅粤拼输入法（v0.68.0，CC0-1.0）二次开发，本版为个人定制版，与原作者并无隶属关系。&#10;&#10;粤语词库来自 rime-cantonese（CC BY 4.0）同 Unicode Unihan，版权归各词表作者所有。原始码沿用原项目协议公开。</string>
+    <string name="about_app_body">基于 yuetyam 开源嘅粤拼输入法（v0.68.0，CC0-1.0）二次开发，本版为个人定制版，与原作者并无隶属关系。\n\n粤语词库来自 rime-cantonese（CC BY 4.0）同 Unicode Unihan，版权归各词表作者所有。原始码沿用原项目协议公开。</string>
     <string name="about_rednote_label">小红书主页</string>
     <string name="about_footer">原项目作者 yuetyam · 本版修改 mak</string>
     <string name="settings_section_tone_shortcut">声调快捷</string>

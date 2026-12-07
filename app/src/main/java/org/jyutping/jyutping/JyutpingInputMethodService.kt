@@ -234,16 +234,6 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
 
         /**
-         * App 自身界面文字切簡/繁。
-         *
-         * 只改「软件外壳」文案；候选字形仍由 [characterStandard] 控制，
-         * 所以这里不重算候选、不动输入编码。
-         */
-        fun updateInterfaceTraditional(isOn: Boolean) {
-                InterfaceLanguage.update(applicationContext, isOn)
-        }
-
-        /**
          * 手勢接管期間屏蔽按鍵自身的輸入動作。
          *
          * 鍵盤區上滑是「清空」而不是「打字」：手指下面的那顆鍵在自己的 pointerInput 裡

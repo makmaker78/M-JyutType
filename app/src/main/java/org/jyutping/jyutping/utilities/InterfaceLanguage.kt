@@ -13,48 +13,32 @@ import androidx.compose.ui.platform.LocalResources
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.jyutping.jyutping.UserSettingsKey
 import java.util.Locale
 
 /**
- * App 自身界面文字的简/繁偏好。
+ * App 自身界面文字的字形（固定简体）。
  *
- * 只管「软件外壳」：设置页、关于页、按钮、提示。
- * 打出来的候选字仍由候选栏的【简/繁】键控制（见 [org.jyutping.jyutping.CharacterStandard]），
- * 两者互不影响 —— 切界面语言不会改变上屏汉字，也不会改变粤拼读音匹配。
+ * v87 起界面文字统一为简体，不再提供切换入口：设置页里那一项已删除，
+ * 简/繁只在候选栏的【简/繁】键上切换，只影响上屏汉字，不影响软件外壳。
  *
- * 偏好放在全局单例里，是因为它要同时喂给两个进程内组件：
- * 输入法服务（键盘内嵌的设置页）和 MainActivity（关于页等）。
+ * 这里仍然保留「按语言造一份指定脚本的 Resources」的能力：
+ * 系统语言是繁体中文时，系统会自动挑 values-b+zh+Hant，
+ * 用 zh-Hans 覆盖一次就能保证外壳始终是简体。
  */
 object InterfaceLanguage {
 
         private val _isTraditional: MutableStateFlow<Boolean> = MutableStateFlow(false)
         val isTraditional: StateFlow<Boolean> = _isTraditional.asStateFlow()
 
-        @Volatile
-        private var isLoaded: Boolean = false
-
-        /** 首次读取偏好。两个入口（服务、Activity）都可以调用，重复调用无副作用。 */
+        /** 界面字形固定为简体，无需读取任何偏好。 */
         fun initialize(context: Context) {
-                if (isLoaded) return
-                val preferences = context.getSharedPreferences(UserSettingsKey.PreferencesFileName, Context.MODE_PRIVATE)
-                _isTraditional.value = preferences.getBoolean(UserSettingsKey.InterfaceTraditional, false)
-                isLoaded = true
-        }
-
-        fun update(context: Context, isTraditional: Boolean) {
-                _isTraditional.value = isTraditional
-                isLoaded = true
-                context.getSharedPreferences(UserSettingsKey.PreferencesFileName, Context.MODE_PRIVATE)
-                        .edit()
-                        .putBoolean(UserSettingsKey.InterfaceTraditional, isTraditional)
-                        .apply()
+                _isTraditional.value = false
         }
 
         /**
          * 系统当前是否中文环境（普通话或粤语）。
          *
-         * 英文等其它语言系统保持原有界面语言，不被这个开关强行改成中文。
+         * 英文等其它语言系统保持原有界面语言，不被强行改成中文。
          */
         fun isChineseSystem(context: Context): Boolean {
                 val language: String = context.resources.configuration.locales[0]?.language?.lowercase(Locale.ROOT) ?: "zh"
@@ -62,10 +46,9 @@ object InterfaceLanguage {
         }
 
         /**
-         * 按偏好造一份「指定字形」的 Resources。
+         * 按字形造一份 Resources。
          *
          * 保留系统原本的语言（zh / yue），只覆盖脚本：简体 → Hans，繁体 → Hant。
-         * 这样粤语系统仍显示粤语界面，只是字形跟着开关走。
          */
         fun resourcesFor(context: Context, isTraditional: Boolean): Resources {
                 val base: Configuration = context.resources.configuration

@@ -89,7 +89,6 @@ import org.jyutping.jyutping.models.KeyboardForm
 import org.jyutping.jyutping.models.PreferredInputMode
 import org.jyutping.jyutping.presets.AltPresetColor
 import org.jyutping.jyutping.presets.PresetColor
-import org.jyutping.jyutping.utilities.InterfaceLanguage
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -134,11 +133,8 @@ fun SettingsScreen(height: Dp) {
         val isWifiOnlyLexiconUpdateOn by context.isWifiOnlyLexiconUpdateOn.collectAsState()
         val backspaceSwipeSensitivity by context.backspaceSwipeSensitivity.collectAsState()
         val isToneShortcutOn by context.toneShortcutEnabled.collectAsState()
-        val isScriptSwitchKeyVisible by context.isScriptSwitchKeyVisible.collectAsState()
-        val isSimplifiedPreferred by context.isSimplifiedPreferred.collectAsState()
         val isClearHistoryOnSecondSwipe by context.isClearHistoryOnSecondSwipeEnabled.collectAsState()
         val isUndoStackClearedNoticeOn by context.isUndoStackClearedNoticeEnabled.collectAsState()
-        val isInterfaceTraditional by InterfaceLanguage.isTraditional.collectAsState()
         val isTransferringMemory by InputMemoryHelper.shared(context).isTransferring.collectAsState()
         var isTryingToClearInputMemory by remember { mutableStateOf(false) }
         var page by remember { mutableStateOf(SettingsPage.Main) }
@@ -473,26 +469,6 @@ fun SettingsScreen(height: Dp) {
                         }
                         item {
                                 SettingsSection(title = stringResource(id = R.string.settings_section_appearance), tint = tintColor, backColor = backColor) {
-                                        SettingsChoiceRow(
-                                                title = stringResource(id = R.string.keyboard_settings_interface_script_title),
-                                                options = listOf(
-                                                        stringResource(id = R.string.keyboard_settings_interface_script_simplified),
-                                                        stringResource(id = R.string.keyboard_settings_interface_script_traditional)
-                                                ),
-                                                selectedIndex = if (isInterfaceTraditional) 1 else 0,
-                                                tint = tintColor,
-                                                view = view,
-                                                context = context
-                                        ) { index ->
-                                                context.updateInterfaceTraditional(index == 1)
-                                        }
-                                        Text(
-                                                text = stringResource(id = R.string.keyboard_settings_interface_script_subtitle),
-                                                color = tintColor.copy(alpha = 0.6f),
-                                                fontSize = 11.sp,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-                                        )
-                                        SettingsDivider(isDarkMode, isHighContrastPreferred)
                                         SettingsSwitchRow(
                                                 title = stringResource(id = R.string.keyboard_settings_key_text_preview_switch_title),
                                                 icon = Icons.Outlined.Keyboard,
@@ -681,39 +657,6 @@ fun SettingsScreen(height: Dp) {
                         }
                         item {
                                 SettingsSection(title = stringResource(id = R.string.settings_section_character_set), tint = tintColor, backColor = backColor) {
-                                        SettingsChoiceRow(
-                                                title = stringResource(id = R.string.keyboard_settings_default_script_title),
-                                                options = listOf(
-                                                        stringResource(id = R.string.keyboard_settings_default_script_simplified),
-                                                        stringResource(id = R.string.keyboard_settings_default_script_traditional)
-                                                ),
-                                                selectedIndex = if (isSimplifiedPreferred) 0 else 1,
-                                                tint = tintColor,
-                                                view = view,
-                                                context = context
-                                        ) { index ->
-                                                context.updateSimplifiedPreferred(index == 0)
-                                        }
-                                        Text(
-                                                text = stringResource(id = R.string.keyboard_settings_default_script_subtitle),
-                                                color = tintColor.copy(alpha = 0.6f),
-                                                fontSize = 11.sp,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-                                        )
-                                        SettingsDivider(isDarkMode, isHighContrastPreferred)
-                                        SettingsSwitchRow(
-                                                title = stringResource(id = R.string.keyboard_settings_script_switch_visible_title),
-                                                icon = Icons.Outlined.Keyboard,
-                                                tint = tintColor,
-                                                iconContainerColor = iconContainerColor,
-                                                accentColor = accentColor,
-                                                checked = isScriptSwitchKeyVisible
-                                        ) {
-                                                context.audioFeedback(SoundEffect.Click)
-                                                view.performHapticFeedback(if (it) onHaptic else offHaptic)
-                                                context.updateScriptSwitchKeyVisible(it)
-                                        }
-                                        SettingsDivider(isDarkMode, isHighContrastPreferred)
                                         val standards = listOf(
                                                 R.string.keyboard_settings_traditional_character_standard_option1_preset to CharacterStandard.Preset,
                                                 R.string.keyboard_settings_traditional_character_standard_option6_hongkong to CharacterStandard.HongKong,
