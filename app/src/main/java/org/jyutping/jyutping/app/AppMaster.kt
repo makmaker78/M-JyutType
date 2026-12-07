@@ -7,6 +7,9 @@ object AppMaster {
         const val privacyPolicyAddress: String = "https://jyutping.app/privacy"
         const val faqAddress: String = "https://jyutping.app/faq"
 
+        /** 定制版作者的小红书主页。 */
+        const val redNoteAddress: String = "https://xhslink.cn/o/2JGUMruALEf"
+
         const val TelegramWebAddress: String = "https://t.me/jyutping"
         const val QQWebAddress: String = "https://jq.qq.com/?k=4PR17m3t"
         const val RedNoteAddress: String = "https://www.xiaohongshu.com/user/profile/62ee9df9000000001e01f5d6"

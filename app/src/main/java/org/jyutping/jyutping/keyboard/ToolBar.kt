@@ -4,7 +4,6 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -19,7 +18,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,16 +38,15 @@ import org.jyutping.jyutping.models.KeyboardForm
 @Composable
 fun ToolBar() {
         // 工具列一行要放 8 个元素（含撤回键），尺寸整体收一档：
-        // 5 个图标键 36dp + 中英切换 52dp + 撤回 40dp + 简繁 40dp = 312dp，
+        // 5 个图标键 34dp + 中英切换 56dp + 撤回 40dp + 简繁 40dp = 306dp，
         // 360dp 窄屏上仍有富余，不会互相挤压。
-        val buttonSize = 36.dp
+        val buttonSize = 34.dp
         val iconSize = 20.dp
-        val inputMethodModeSwitchWidth = 52.dp
+        val inputMethodModeSwitchWidth = 56.dp
         val undoButtonSize = 40.dp
         val scriptSwitchWidth = 40.dp
         val interactionSource = remember { MutableInteractionSource() }
-        val undoInteractionSource = remember { MutableInteractionSource() }
-        val isUndoPressed by undoInteractionSource.collectIsPressedAsState()
+        var isUndoPressed by remember { mutableStateOf(false) }
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val isDarkMode by context.isDarkMode.collectAsState()
@@ -115,7 +115,7 @@ fun ToolBar() {
                                 .fillMaxHeight(),
                         contentAlignment = Alignment.Center
                 ) {
-                        InputMethodModeSwitch()
+                        InputMethodModeSwitch(totalWidth = inputMethodModeSwitchWidth)
                 }
                 IconButton(
                         onClick = {
@@ -133,18 +133,23 @@ fun ToolBar() {
                         )
                 }
                 // 撤回键：轻点退回上一步；下拉浅档再退一步、深档批量撤回（绿色浮标）。
-                // 点按走 clickable，下拉走 pointerInput，两者互斥：产生位移后 clickable 判定为滑动而取消。
+                // 轻点与下拉由同一个 pointerInput 处理，不再和 clickable 抢事件，
+                // 避免「下拉撤回」和「抬手又触发一次轻点撤回」的双重触发。
                 Box(
                         modifier = Modifier
                                 .size(undoButtonSize)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(if (isUndoPressed) pressedBackColor else Color.Transparent)
-                                .undoDownSwipe(context, view)
-                                .clickable(interactionSource = undoInteractionSource, indication = null) {
-                                        context.audioFeedback(SoundEffect.Click)
-                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
-                                        context.undoLastStep()
-                                },
+                                .undoDownSwipe(
+                                        service = context,
+                                        view = view,
+                                        onPressChange = { pressed -> isUndoPressed = pressed },
+                                        onTap = {
+                                                context.audioFeedback(SoundEffect.Click)
+                                                context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
+                                                context.undoLastStep()
+                                        }
+                                ),
                         contentAlignment = Alignment.Center
                 ) {
                         Icon(

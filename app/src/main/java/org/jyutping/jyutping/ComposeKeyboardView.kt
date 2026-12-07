@@ -107,6 +107,7 @@ class ComposeKeyboardView(context: Context) : AbstractComposeView(context) {
                 val compositionType by ctx.compositionType.collectAsState()
                 val inputMethodMode by ctx.inputMethodMode.collectAsState()
                 val keyOffset by ctx.keyHeightOffset.collectAsState()
+                val inputKeyStyle by ctx.inputKeyStyle.collectAsState()
                 // 手勢只掛在正常輸入鍵盤上：展開候選頁、設定頁、方案選擇頁等自身要上下滾動，
                 // 掛上去會把 LazyColumn 的滾動搶走。
                 //
@@ -122,8 +123,21 @@ class ComposeKeyboardView(context: Context) : AbstractComposeView(context) {
                         KeyboardForm.EditingPanel -> false
                         else -> true
                 }
+                // 键盘上存在「上拉输入数字 / 符号」的按键时（数字行、按键样式选了带数字或带符号、
+                // 英文模式），浅档阈值必须大于按键自己的上拉距离（36dp），否则上滑清空会把上拉输入吃掉。
+                val hasPullKeys: Boolean = needsNumberRow ||
+                        inputKeyStyle.isClear.not() ||
+                        inputMethodMode.isABC ||
+                        keyboardForm != KeyboardForm.Primary
+                val swipeShallowDp: Float = if (hasPullKeys) 40f else 12f
+                val swipeDeepDp: Float = if (hasPullKeys) 84f else 48f
                 val keyboardRootModifier: Modifier = if (isSwipeEnabled) {
-                        Modifier.fillMaxWidth().keyboardUpSwipe(ctx, LocalView.current)
+                        Modifier.fillMaxWidth().keyboardUpSwipe(
+                                service = ctx,
+                                view = LocalView.current,
+                                shallowDp = swipeShallowDp,
+                                deepDp = swipeDeepDp
+                        )
                 } else {
                         Modifier.fillMaxWidth()
                 }

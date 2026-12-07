@@ -26,17 +26,19 @@ import org.jyutping.jyutping.presets.PresetColor
 import org.jyutping.jyutping.utilities.ToolBox
 
 @Composable
-fun InputMethodModeSwitch() {
+fun InputMethodModeSwitch(totalWidth: Dp = 56.dp) {
         val context = LocalContext.current as JyutpingInputMethodService
         val inputMethodMode by context.inputMethodMode.collectAsState()
         val characterStandard by context.characterStandard.collectAsState()
         val isDarkMode by context.isDarkMode.collectAsState()
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
-        val height: Dp = 24.dp
-        val partialWidth: Dp = 36.dp
-        val totalWidth: Dp = 60.dp
-        val largerFontSize = 17.dp
-        val miniFontSize = 14.dp
+        val height: Dp = 26.dp
+        // 两格必须严格等宽且总宽 = 容器宽：旧版写死 36dp + 36dp = 72dp，
+        // 而工具列只给了 52dp 的位置，于是「粤」和「A」两片胶囊互相压住。
+        // 这里由总宽反推单格宽度，永远不会重叠。
+        val partialWidth: Dp = totalWidth / 2
+        val largerFontSize = 16.dp
+        val miniFontSize = 13.dp
         val density = LocalDensity.current
         Box(
                 modifier = Modifier

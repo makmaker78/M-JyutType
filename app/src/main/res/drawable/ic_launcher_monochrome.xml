@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  应用图标前景：白色几何 M。
+  与关于页身份卡里的标识一致（黑底 + 白色粗体 M）。
+  108dp 画布，自适应图标安全区为居中 66dp 圆；M 的包围盒是 42×38dp，四角都在安全区内。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M37,73 L37,39 L54,59 L71,39 L71,73"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="8"
+        android:strokeLineCap="butt"
+        android:strokeLineJoin="miter"
+        android:strokeMiterLimit="4"
+        android:fillColor="#00000000" />
+</vector>

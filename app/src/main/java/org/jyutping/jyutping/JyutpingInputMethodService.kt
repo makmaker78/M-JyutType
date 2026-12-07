@@ -213,6 +213,34 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         /** 滑動手勢的跟手浮標狀態；null 表示不顯示。 */
         val swipeHint: MutableStateFlow<SwipeHint?> by lazy { MutableStateFlow(null) }
 
+        /**
+         * 手勢接管期間屏蔽按鍵自身的輸入動作。
+         *
+         * 鍵盤區上滑是「清空」而不是「打字」：手指下面的那顆鍵在自己的 pointerInput 裡
+         * 已經按下了，抬手時還會照常上屏一個字符。手勢一旦認定是上滑就呼叫這裡，
+         * 在 [process] / [handle] 等入口擋掉，時效窗口隨手勢持續刷新。
+         */
+        @Volatile
+        private var keyInputSuppressedUntil: Long = 0L
+
+        fun suppressKeyInput(durationMillis: Long = 3000L) {
+                keyInputSuppressedUntil = System.currentTimeMillis() + durationMillis
+        }
+
+        /**
+         * 手势收尾时调用。
+         *
+         * 按键是在同一个事件的 Main 阶段里**先于**外层容器执行的，所以放手那一刻按键已经
+         * 调过 [process] / [handle] 了；这里必须等外层容器处理完抬手事件再放开，
+         * 否则「上滑清空」之后那颗键还会补打一个字。
+         */
+        fun resumeKeyInput() {
+                keyInputSuppressedUntil = 0L
+        }
+
+        private val isKeyInputSuppressed: Boolean
+                get() = System.currentTimeMillis() < keyInputSuppressedUntil
+
         private var hintClearTask: Runnable? = null
         private val hintHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -626,6 +654,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          * 傳入 null 或同一個聲調都視為取消綁定（長按同一個鍵兩次即取消）。
          */
         fun bindTone(tone: Int?) {
+                if (isKeyInputSuppressed) return
                 if (pulses.isEmpty()) return
                 val normalized: Int? = tone?.takeIf { it in 1..6 }
                 boundTone.value = if (normalized == null || normalized == boundTone.value) null else normalized
@@ -1448,6 +1477,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
         private fun joinedBufferTexts(): String = pulses.joinToString(separator = PresetString.EMPTY) { it.text }
         fun handle(key: VirtualInputKey) {
+                if (isKeyInputSuppressed) return
                 val isCantoneseComposeMode: Boolean = inputMethodMode.value.isCantonese && keyboardForm.value.isBufferable
                 val shouldAppendEvent: Boolean = key.isLetter || (isBuffering.value && (key.isToneNumber || key.isApostrophe))
                 if (isCantoneseComposeMode && shouldAppendEvent) {
@@ -1466,6 +1496,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 adjustKeyboardCase()
         }
         fun process(text: String) {
+                if (isKeyInputSuppressed) return
                 val shouldAppendEvents: Boolean = inputMethodMode.value.isCantonese && keyboardForm.value.isBufferable
                 if (shouldAppendEvents.negative) {
                         commitTextAndRecord(text)
@@ -1507,13 +1538,16 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 adjustKeyboardCase()
         }
         fun input(text: String) {
+                if (isKeyInputSuppressed) return
                 commitTextAndRecord(text)
                 adjustKeyboardCase()
         }
         fun nineKeyHandle(combo: KeypadCombo) {
+                if (isKeyInputSuppressed) return
                 pulses = pulses + InputPulse.Combined(combo)
         }
         fun nineKeyHandleAmbiguous(sequences: List<List<KeypadCombo>>) {
+                if (isKeyInputSuppressed) return
                 pulses = pulses + InputPulse.Ambiguous(sequences)
         }
         /**
@@ -1529,6 +1563,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 }
         }
         fun nineKeyProcess(virtual: VirtualInputKey? = null) {
+                if (isKeyInputSuppressed) return
                 val virtual: VirtualInputKey = virtual ?: VirtualInputKey.letterR
                 if (virtual.isApostrophe) return // Apostrophe support is not yet implemented
                 val event = BasicInputEvent(key = virtual, case = KeyboardCase.Lowercased)
@@ -1956,6 +1991,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          * 也不把拼音缓冲当成「确认候选」处理；缓冲中的内容会先原样上屏，再换行。
          */
         fun insertNewLine() {
+                if (isKeyInputSuppressed) return
                 if (isBuffering.value) {
                         val text = joinedBufferTexts()
                         if (text.isNotEmpty()) {
@@ -1967,6 +2003,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
 
         fun performReturn() {
+                if (isKeyInputSuppressed) return
                 if (isBuffering.value) {
                         if (keyboardForm.value.isDedicatedStroke && candidates.value.isNotEmpty()) {
                                 candidates.value.firstOrNull()?.let { selectCandidate(it) }
@@ -2008,6 +2045,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         }
         fun space() {
+                if (isKeyInputSuppressed) return
                 if (isBuffering.value) {
                         if (candidates.value.isNotEmpty()) {
                                 candidates.value.firstOrNull()?.let { selectCandidate(it) }
@@ -2304,9 +2342,11 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 }
         }
         fun moveBackward() {
+                if (isKeyInputSuppressed) return
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT)
         }
         fun moveForward() {
+                if (isKeyInputSuppressed) return
                 sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_RIGHT)
         }
         fun moveUpward() {

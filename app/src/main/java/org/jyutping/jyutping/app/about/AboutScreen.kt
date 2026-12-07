@@ -18,10 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,7 +43,6 @@ import androidx.compose.ui.unit.sp
 import org.jyutping.jyutping.BuildConfig
 import org.jyutping.jyutping.R
 import org.jyutping.jyutping.app.AppMaster
-import org.jyutping.jyutping.app.common.EnhancedHorizontalDivider
 import org.jyutping.jyutping.app.common.WebLinkLabel
 import org.jyutping.jyutping.presets.PresetColor
 
@@ -92,41 +88,20 @@ fun AboutScreen() {
                         }
                 }
                 item {
-                        SectionCard(title = stringResource(id = R.string.about_links_heading)) {
+                        SectionCard(title = stringResource(id = R.string.about_rednote_heading)) {
                                 Column {
+                                        Text(
+                                                text = stringResource(id = R.string.about_rednote_body),
+                                                color = colorScheme.onBackground.copy(alpha = 0.55f),
+                                                fontSize = 13.sp,
+                                                modifier = Modifier.padding(bottom = 6.dp)
+                                        )
                                         WebLinkLabel(
                                                 icon = Icons.Outlined.Public,
-                                                text = stringResource(id = R.string.about_label_website),
-                                                uri = AppMaster.websiteAddress
-                                        )
-                                        EnhancedHorizontalDivider()
-                                        WebLinkLabel(
-                                                icon = Icons.Outlined.Code,
-                                                text = stringResource(id = R.string.about_label_source_code),
-                                                uri = AppMaster.sourceCodeAddress
-                                        )
-                                        EnhancedHorizontalDivider()
-                                        WebLinkLabel(
-                                                icon = Icons.Outlined.Lock,
-                                                text = stringResource(id = R.string.about_label_privacy_policy),
-                                                uri = AppMaster.privacyPolicyAddress
-                                        )
-                                        EnhancedHorizontalDivider()
-                                        WebLinkLabel(
-                                                icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                                                text = stringResource(id = R.string.about_label_faq),
-                                                uri = AppMaster.faqAddress
+                                                text = stringResource(id = R.string.about_rednote_label),
+                                                uri = AppMaster.redNoteAddress
                                         )
                                 }
-                        }
-                }
-                item {
-                        SectionCard(title = stringResource(id = R.string.about_rednote_heading)) {
-                                Text(
-                                        text = stringResource(id = R.string.about_rednote_body),
-                                        color = colorScheme.onBackground.copy(alpha = 0.55f),
-                                        fontSize = 13.sp
-                                )
                         }
                 }
                 item { FooterCredit() }

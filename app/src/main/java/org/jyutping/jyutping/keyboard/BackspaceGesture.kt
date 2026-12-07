@@ -14,10 +14,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jyutping.jyutping.JyutpingInputMethodService
+import org.jyutping.jyutping.SwipeHint
 import org.jyutping.jyutping.feedback.SoundEffect
 import kotlin.math.absoluteValue
 
@@ -100,16 +101,28 @@ private enum class BackspacePhase {
 
 private const val longPressRepeatIntervalMillis: Long = 90L
 
+/** 下拉撤回的档位阈值（与键盘区上滑同一套数值）。 */
+private const val UNDO_SHALLOW_DP: Float = 12f
+private const val UNDO_DEEP_DP: Float = 48f
+private const val UNDO_TIMEOUT_MILLIS: Long = 3000L
+
+/** 判定为「下拉」时竖直分量必须明显大于横向分量。 */
+private const val VERTICAL_DOMINANCE: Float = 1.2f
+
 /**
  * 退格键手势（现行规则）。
  *
  * - 單擊：刪除一個字元
  * - 原地長按：每 90ms 連續刪除一個字元，直到抬手
- * - 任何方向的滑動：直接取消，不執行任何操作
+ * - **向下拉**：淺檔撤回一步，深檔批量撤回（綠色浮標，抬手才執行）
+ * - 其餘方向的滑動：直接取消，不執行任何操作
  *
- * 删字本身的撤销由 [JyutpingInputMethodService.backspace] /
- * [JyutpingInputMethodService.deleteCommittedCharacter] 内部记录，
- * 手势层不再区分左右滑，清空与撤回改由键盘区上滑、工具栏撤回键下拉承担。
+ * 刪字本身的撤銷由 [JyutpingInputMethodService.backspace] /
+ * [JyutpingInputMethodService.deleteCommittedCharacter] 內部記錄；
+ * 清空由鍵盤區上滑承擔，撤回由本鍵下拉與工具欄撤回鍵承擔。
+ *
+ * 注意：位移一律用 `positionChangeIgnoreConsumed()`。本手勢在第一階段就已經
+ * `change.consume()` 過，後續若用 `positionChange()` 只會讀到 0。
  */
 fun Modifier.backspaceGesture(
         service: JyutpingInputMethodService,
@@ -118,6 +131,8 @@ fun Modifier.backspaceGesture(
 ): Modifier = this.pointerInput(service) {
         val touchSlop: Float = viewConfiguration.touchSlop
         val longPressTimeoutMillis: Long = viewConfiguration.longPressTimeoutMillis
+        val undoShallowPx: Float = UNDO_SHALLOW_DP.dp.toPx()
+        val undoDeepPx: Float = UNDO_DEEP_DP.dp.toPx()
 
         awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
@@ -144,11 +159,11 @@ fun Modifier.backspaceGesture(
                                         result = BackspacePhase.Tap
                                         break
                                 }
-                                val delta = change.positionChange()
+                                val delta = change.positionChangeIgnoreConsumed()
                                 totalDx += delta.x
                                 totalDy += delta.y
                                 change.consume()
-                                // 任意方向位移超過系統觸摸閾值，一律視為滑動 → 取消
+                                // 任意方向位移超過系統觸摸閾值，一律視為滑動
                                 if (totalDx.absoluteValue > touchSlop || totalDy.absoluteValue > touchSlop) {
                                         result = BackspacePhase.Cancelled
                                 }
@@ -162,10 +177,23 @@ fun Modifier.backspaceGesture(
                                 service.backspace()
                         }
                         BackspacePhase.Cancelled -> {
-                                // 滑動即取消：不刪字、不清屏、不撤回，等手指抬起後結束。
                                 state.isPressing = false
                                 state.isDragging = true
-                                waitForUpOrCancellation()
+                                val isDownward: Boolean = totalDy > 0f &&
+                                        totalDy.absoluteValue >= totalDx.absoluteValue * VERTICAL_DOMINANCE
+                                if (isDownward) {
+                                        runUndoDownSwipe(
+                                                service = service,
+                                                view = view,
+                                                downId = null,
+                                                initialDy = totalDy,
+                                                shallowPx = undoShallowPx,
+                                                deepPx = undoDeepPx
+                                        )
+                                } else {
+                                        // 其餘方向的滑動：不刪字、不清屏、不撤回，等手指抬起後結束。
+                                        waitForUpOrCancellation()
+                                }
                                 state.isDragging = false
                         }
                         BackspacePhase.LongPress -> {
@@ -187,7 +215,7 @@ fun Modifier.backspaceGesture(
                                                                 isUp = true
                                                                 break
                                                         }
-                                                        val delta = change.positionChange()
+                                                        val delta = change.positionChangeIgnoreConsumed()
                                                         if (delta.getDistance() > touchSlop) {
                                                                 isMoved = true
                                                         }
@@ -216,5 +244,55 @@ fun Modifier.backspaceGesture(
                                 state.isPressing = false
                         }
                 }
+        }
+}
+
+/**
+ * 退格键「向下拉」的后半段：浅档撤一步、深档批量撤回，绿色浮标，抬手才执行。
+ *
+ * 必须在 [AwaitPointerEventScope] 内调用。位移用 `positionChangeIgnoreConsumed()`：
+ * 第一阶段已经 `change.consume()` 过，普通 `positionChange()` 只会返回 0。
+ */
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.runUndoDownSwipe(
+        service: JyutpingInputMethodService,
+        view: View,
+        downId: androidx.compose.ui.input.pointer.PointerId?,
+        initialDy: Float,
+        shallowPx: Float,
+        deepPx: Float
+) {
+        var totalDy: Float = initialDy
+        var isDeep: Boolean = totalDy >= deepPx
+        var isShallow: Boolean = totalDy >= shallowPx
+        var released: Boolean = false
+        while (released.not()) {
+                val event = withTimeoutOrNull(UNDO_TIMEOUT_MILLIS) { awaitPointerEvent() } ?: break
+                val change = event.changes.firstOrNull { downId == null || it.id == downId } ?: break
+                totalDy += change.positionChangeIgnoreConsumed().y
+                change.consume()
+                val nextDeep: Boolean = totalDy >= deepPx
+                val nextShallow: Boolean = totalDy >= shallowPx
+                if ((nextDeep && isDeep.not()) || (nextShallow && isShallow.not())) {
+                        service.hapticFeedback(view, HapticFeedbackConstants.CLOCK_TICK)
+                }
+                isDeep = nextDeep
+                isShallow = nextShallow
+                service.swipeHint.value = when {
+                        isDeep -> SwipeHint(text = "松手批量撤回", destructive = false, x = change.position.x, y = change.position.y)
+                        isShallow -> SwipeHint(text = "松手撤回一步", destructive = false, x = change.position.x, y = change.position.y)
+                        else -> null
+                }
+                if (change.changedToUpIgnoreConsumed()) released = true
+        }
+        when {
+                isDeep -> {
+                        service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                        service.undoAllSteps()
+                }
+                isShallow -> {
+                        service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                        service.undoLastStep()
+                }
+                else -> service.swipeHint.value = null
         }
 }
