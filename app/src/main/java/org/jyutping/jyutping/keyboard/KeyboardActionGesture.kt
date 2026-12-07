@@ -28,17 +28,15 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jyutping.jyutping.JyutpingInputMethodService
 import org.jyutping.jyutping.SwipeHint
-import org.jyutping.jyutping.feedback.SoundEffect
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
 /**
- * 全域滑動手勢，參照微信 / 搜狗的手感重做：
+ * 全域滑动手势，参照微信 / 搜狗的深度滑动逻辑：
  *
- * - 鍵盤區域上滑：12dp 淺檔清預編輯，48dp 深檔清光標前已上屏文字（不可逆），紅色浮標；
- * - 撤回鍵下拉：輕點或 12dp 撤一步，48dp 批量撤回，綠色浮標；
- * - 浮標跟手走，抬手才執行；未過閾值什麼都不做；
- * - 退格鍵自己的滑動全部作廢（見 [BackspaceGesture]）。
+ * - 键盘区域上滑（删除类，红色）：浅档清未上屏的拼音，深档清光标前已上屏文字（不可撤销）；
+ * - 撤回键下拉（恢复类，绿色）：浅档撤回一步，深档批量撤回；
+ * - 滑动过程中浮标跟手显示将要执行的动作，抬指才生效；不到阈值什么都不做。
  */
 private enum class SwipeLevel {
         None,
@@ -51,9 +49,10 @@ private const val DEEP_DP: Float = 48f
 private const val SWIPE_TIMEOUT_MILLIS: Long = 3000L
 
 /**
- * 掛在鍵盤根容器上的上滑手勢（紅色刪除類）。
+ * 挂在键盘容器上的上滑手势（红色删除类）。
  *
- * 只認「向上且豎直分量佔優」的滑動，避免把橫向擦碰或按鍵時的抖動誤判成清屏。
+ * 只认「向上且竖直分量占优」的滑动，避免横向擦碰或按键抖动被误判成清屏。
+ * 左右两侧各 18% 留给功能列与读音列表：在退格键、侧栏上滑的意图不是清屏。
  */
 fun Modifier.keyboardUpSwipe(service: JyutpingInputMethodService, view: View): Modifier = pointerInput(Unit) {
         val slop: Float = viewConfiguration.touchSlop
@@ -61,9 +60,6 @@ fun Modifier.keyboardUpSwipe(service: JyutpingInputMethodService, view: View): M
         val deepPx: Float = DEEP_DP.dp.toPx()
         awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
-                // 左右兩側各 18% 留給功能列與讀音列表：
-                // 在退格 / 確認鍵上上滑，用戶想的是「刪字」；在側欄上滑，想的是「滾列表」。
-                // 若這裡也接管，會變成不可逆清屏——那是災難性誤觸，所以直接放行不處理。
                 val width: Float = size.width.toFloat()
                 val isInSafeZone: Boolean = (width <= 0f) ||
                         (down.position.x >= width * 0.18f && down.position.x <= width * 0.82f)
@@ -72,7 +68,7 @@ fun Modifier.keyboardUpSwipe(service: JyutpingInputMethodService, view: View): M
                 var totalDy: Float = 0f
                 var entered: Boolean = false
 
-                // 第一階段：先讓手指離開觸摸閾值；沒滑動就抬手 = 普通點按，完全不干涉按鍵。
+                // 第一段：先让手指离开触摸阈值；没滑动就抬手即普通点按，完全不干涉按键。
                 while (entered.not()) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -109,7 +105,7 @@ fun Modifier.keyboardUpSwipe(service: JyutpingInputMethodService, view: View): M
                                         service.swipeHint.value = null
                                 } else {
                                         service.swipeHint.value = SwipeHint(
-                                                text = if (level == SwipeLevel.Deep) "清除已上屏文字（不可撤回）" else "清除未上屏拼音",
+                                                text = if (level == SwipeLevel.Deep) "松手清空已上屏文字" else "松手清空拼音",
                                                 destructive = true,
                                                 x = change.position.x,
                                                 y = change.position.y
@@ -121,22 +117,28 @@ fun Modifier.keyboardUpSwipe(service: JyutpingInputMethodService, view: View): M
                                 SwipeLevel.Shallow -> {
                                         service.clearBuffer()
                                         service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                                        service.showTransientHint(text = "已清空拼音", destructive = true, durationMillis = 700L)
                                 }
                                 SwipeLevel.Deep -> {
                                         service.clearCommittedTextIrreversibly()
                                         service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                                        service.showTransientHint(text = "已清空已上屏文字", destructive = true, durationMillis = 900L)
                                 }
-                                SwipeLevel.None -> Unit
+                                SwipeLevel.None -> {
+                                        service.swipeHint.value = null
+                                }
                         }
+                } else {
+                        service.swipeHint.value = null
                 }
-                service.swipeHint.value = null
         }
 }
 
 /**
- * 掛在撤回鍵上的下拉手勢（綠色恢復類）。
+ * 挂在撤回键上的下拉手势（绿色恢复类）。
  *
- * 輕點與淺下拉都是「撤一步」，深下拉是「批量撤回」。
+ * 轻点由工具栏的 clickable 负责（撤一步）；这里只处理下拉：
+ * 浅下拉撤一步，深下拉批量撤回，抬手才执行。
  */
 fun Modifier.undoDownSwipe(service: JyutpingInputMethodService, view: View): Modifier = pointerInput(Unit) {
         val slop: Float = viewConfiguration.touchSlop
@@ -146,66 +148,60 @@ fun Modifier.undoDownSwipe(service: JyutpingInputMethodService, view: View): Mod
                 val down = awaitFirstDown(requireUnconsumed = false)
                 var totalDy: Float = 0f
                 var entered: Boolean = false
-                var tapped: Boolean = false
 
+                // 未超过触摸阈值就抬手：交给 clickable 处理，这里不重复执行。
                 while (entered.not()) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (change.changedToUpIgnoreConsumed()) {
-                                tapped = true
-                                break
-                        }
-                        val delta = change.positionChange()
-                        totalDy += delta.y
+                        if (change.changedToUpIgnoreConsumed()) break
+                        totalDy += change.positionChange().y
                         if (totalDy.absoluteValue > slop) entered = true
                 }
+                if (entered.not() || totalDy <= 0f) return@awaitEachGesture
 
-                if (tapped) {
-                        service.audioFeedback(SoundEffect.Click)
-                        service.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
-                        service.undoLastDeletion()
-                } else if (entered && totalDy > 0f) {
-                        var level: SwipeLevel = SwipeLevel.None
-                        var released: Boolean = false
-                        while (released.not()) {
-                                val event = withTimeoutOrNull(SWIPE_TIMEOUT_MILLIS) { awaitPointerEvent() } ?: break
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                totalDy += change.positionChange().y
-                                change.consume()
-                                val distance: Float = totalDy
-                                val next: SwipeLevel = when {
-                                        distance >= deepPx -> SwipeLevel.Deep
-                                        distance >= shallowPx -> SwipeLevel.Shallow
-                                        else -> SwipeLevel.None
-                                }
-                                if (next != level && next != SwipeLevel.None) {
-                                        service.hapticFeedback(view, HapticFeedbackConstants.CLOCK_TICK)
-                                }
-                                level = next
-                                service.swipeHint.value = if (level == SwipeLevel.None) {
-                                        null
-                                } else {
-                                        SwipeHint(
-                                                text = if (level == SwipeLevel.Deep) "批量撤回" else "撤回一步",
-                                                destructive = false
-                                        )
-                                }
-                                if (change.changedToUpIgnoreConsumed()) released = true
+                var level: SwipeLevel = SwipeLevel.None
+                var released: Boolean = false
+                while (released.not()) {
+                        val event = withTimeoutOrNull(SWIPE_TIMEOUT_MILLIS) { awaitPointerEvent() } ?: break
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        totalDy += change.positionChange().y
+                        change.consume()
+                        val next: SwipeLevel = when {
+                                totalDy >= deepPx -> SwipeLevel.Deep
+                                totalDy >= shallowPx -> SwipeLevel.Shallow
+                                else -> SwipeLevel.None
                         }
-                        when (level) {
-                                SwipeLevel.Shallow -> service.undoLastDeletion()
-                                SwipeLevel.Deep -> service.restoreAllDeletions()
-                                SwipeLevel.None -> Unit
+                        if (next != level && next != SwipeLevel.None) {
+                                service.hapticFeedback(view, HapticFeedbackConstants.CLOCK_TICK)
                         }
-                        if (level != SwipeLevel.None) {
-                                service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                        level = next
+                        service.swipeHint.value = if (level == SwipeLevel.None) {
+                                null
+                        } else {
+                                SwipeHint(
+                                        text = if (level == SwipeLevel.Deep) "松手批量撤回" else "松手撤回一步",
+                                        destructive = false,
+                                        x = change.position.x,
+                                        y = change.position.y
+                                )
                         }
+                        if (change.changedToUpIgnoreConsumed()) released = true
                 }
-                service.swipeHint.value = null
+                when (level) {
+                        SwipeLevel.Shallow -> {
+                                service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                                service.undoLastStep()
+                        }
+                        SwipeLevel.Deep -> {
+                                service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
+                                service.undoAllSteps()
+                        }
+                        SwipeLevel.None -> service.swipeHint.value = null
+                }
         }
 }
 
-/** 手勢浮標：紅色 = 刪除，綠色 = 撤回；跟手顯示，抬手即消失。 */
+/** 手势浮标：红色 = 删除，绿色 = 撤回；跟手显示，抬手后短暂停留再消失。 */
 @Composable
 fun SwipeActionOverlay() {
         val context = LocalContext.current as JyutpingInputMethodService
@@ -213,7 +209,7 @@ fun SwipeActionOverlay() {
         val current: SwipeHint = hint ?: return
         val density = LocalDensity.current
         val color: Color = if (current.destructive) Color(0xFFD93025) else Color(0xFF1E8E3E)
-        // 浮標要落在手指上方：水平居中對齊指點，垂直抬高一截避免被手指擋住。
+        // 浮标要落在手指上方：水平居中对齐指尖，垂直抬高一截避免被手指挡住。
         val horizontalOffsetPx: Int = with(density) { 56.dp.roundToPx() }
         val verticalOffsetPx: Int = with(density) { 76.dp.roundToPx() }
         Box(modifier = Modifier.fillMaxSize()) {

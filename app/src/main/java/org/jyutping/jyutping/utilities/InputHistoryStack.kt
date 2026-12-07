@@ -75,6 +75,31 @@ class InputHistoryStack {
         }
 
         /**
+         * 弹出栈顶的一条记录，**不区分类型**，供「撤回上一步」使用。
+         *
+         * 撤回键的语义是「把刚才那一步退回去」：
+         * - 栈顶是删除记录 → 把删掉的文字写回来；
+         * - 栈顶是上屏记录 → 把那一段上屏的文字退掉。
+         * 两种都算「一步」，所以这里不做类型筛选。
+         */
+        fun popLastStep(): Record? = records.removeLastOrNull()
+
+        /** 当前可撤回的步数（删除记录 + 上屏记录）。 */
+        val stepCount: Int get() = records.size
+
+        /**
+         * 取出全部记录并清空栈，供「批量撤回」使用。返回顺序为「新 → 旧」。
+         */
+        fun drainAllSteps(): List<Record> {
+                val collected: MutableList<Record> = mutableListOf()
+                while (true) {
+                        val record: Record = records.removeLastOrNull() ?: break
+                        collected.add(record)
+                }
+                return collected
+        }
+
+        /**
          * 取出全部删除记录并清空栈，供「恢复全部」使用。
          *
          * 返回顺序为「新 → 旧」。调用方按此顺序依次 commitText 插回光标处，
@@ -108,5 +133,22 @@ class InputHistoryStack {
 
                 /** 单条记录最多缓存多少字符（UTF-16 码元）。超出部分丢弃，不做无限缓存。 */
                 const val MAX_RECORD_LENGTH: Int = 1000
+        }
+
+        /**
+         * 最近一次上屏文字的结尾若干字符。
+         *
+         * 专供「读不到输入框内容」时的兜底：少数网页/自定义输入框的
+         * getTextBeforeCursor 会返回 null，此时只能按我们自己上屏过的内容推断
+         * 即将被删掉的是什么字，否则删了之后永远撤不回来。
+         */
+        fun lastCommittedTail(length: Int = 1): String? {
+                for (index in records.indices.reversed()) {
+                        val record: Record = records[index]
+                        if (record.isDeletion.not()) {
+                                return record.text.takeLast(length)
+                        }
+                }
+                return null
         }
 }

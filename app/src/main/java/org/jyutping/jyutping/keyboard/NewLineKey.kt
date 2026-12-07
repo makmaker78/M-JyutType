@@ -27,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,21 +98,12 @@ fun NewLineKey(modifier: Modifier, large: Boolean = false) {
                         .fillMaxSize(),
                 contentAlignment = Alignment.Center
         ) {
-                Column(
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                        Icon(
-                                imageVector = ImageVector.vectorResource(id = R.drawable.key_return),
-                                contentDescription = null,
-                                modifier = Modifier.size(if (large) 20.dp else 18.dp),
-                                tint = if (isDarkMode) Color.White else Color.Black
-                        )
-                        Text(
-                                text = "换行",
-                                color = if (isDarkMode) Color.White else Color.Black,
-                                fontSize = if (large) 11.sp else 10.sp
-                        )
-                }
+                // 只写字，不加箭头图标：九键右侧格子本来就窄，图标加字挤在一起很难看。
+                Text(
+                        text = "换行",
+                        color = if (isDarkMode) Color.White else Color.Black,
+                        fontSize = if (large) 13.sp else 12.sp,
+                        textAlign = TextAlign.Center
+                )
         }
 }

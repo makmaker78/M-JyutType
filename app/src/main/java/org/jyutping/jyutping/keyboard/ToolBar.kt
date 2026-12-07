@@ -1,8 +1,10 @@
 package org.jyutping.jyutping.keyboard
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -19,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -32,15 +36,22 @@ import org.jyutping.jyutping.models.KeyboardForm
 
 @Composable
 fun ToolBar() {
-        // 工具列一行要放 8 個元素（含新增的撤回鍵），尺寸統一收一檔，
-        // 讓小屏也不擁擠；24dp 的圖標與 40dp 的觸控區仍是舒適區間。
-        val inputMethodModeSwitchWidth = 56.dp
-        val buttonSize = 40.dp
+        // 工具列一行要放 8 个元素（含撤回键），尺寸整体收一档：
+        // 5 个图标键 36dp + 中英切换 52dp + 撤回 40dp + 简繁 40dp = 312dp，
+        // 360dp 窄屏上仍有富余，不会互相挤压。
+        val buttonSize = 36.dp
         val iconSize = 20.dp
+        val inputMethodModeSwitchWidth = 52.dp
+        val undoButtonSize = 40.dp
+        val scriptSwitchWidth = 40.dp
         val interactionSource = remember { MutableInteractionSource() }
+        val undoInteractionSource = remember { MutableInteractionSource() }
+        val isUndoPressed by undoInteractionSource.collectIsPressedAsState()
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
         val isDarkMode by context.isDarkMode.collectAsState()
+        val iconTint: Color = if (isDarkMode) Color.White else Color.Black
+        val pressedBackColor: Color = if (isDarkMode) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.07f)
         Row(
                 modifier = Modifier
                         .fillMaxWidth()
@@ -60,7 +71,7 @@ fun ToolBar() {
                                 imageVector = ImageVector.vectorResource(id = R.drawable.button_settings),
                                 contentDescription = null,
                                 modifier = Modifier.size(iconSize),
-                                tint = if (isDarkMode) Color.White else Color.Black
+                                tint = iconTint
                         )
                 }
                 IconButton(
@@ -74,8 +85,8 @@ fun ToolBar() {
                         Icon(
                                 imageVector = ImageVector.vectorResource(id = R.drawable.icon_keyboard),
                                 contentDescription = null,
-                                modifier = Modifier.size(26.dp),
-                                tint = if (isDarkMode) Color.White else Color.Black
+                                modifier = Modifier.size(24.dp),
+                                tint = iconTint
                         )
                 }
                 IconButton(
@@ -90,10 +101,10 @@ fun ToolBar() {
                                 imageVector = ImageVector.vectorResource(id = R.drawable.button_emoji),
                                 contentDescription = null,
                                 modifier = Modifier.size(iconSize),
-                                tint = if (isDarkMode) Color.White else Color.Black
+                                tint = iconTint
                         )
                 }
-                Box (
+                Box(
                         modifier = Modifier
                                 .clickable(interactionSource = interactionSource, indication = null) {
                                         context.audioFeedback(SoundEffect.Click)
@@ -117,34 +128,40 @@ fun ToolBar() {
                         Icon(
                                 imageVector = ImageVector.vectorResource(id = R.drawable.button_editing),
                                 contentDescription = null,
-                                modifier = Modifier.size(26.dp),
-                                tint = if (isDarkMode) Color.White else Color.Black
+                                modifier = Modifier.size(24.dp),
+                                tint = iconTint
                         )
                 }
-                // 撤回鍵：輕點撤一步；下拉淺檔再撤一步、深檔批量撤回（綠色浮標）。
-                // 刪除類手勢放在鍵盤區（上滑），恢復類放在這一格（下拉），
-                // 方向與顏色都對應直覺：往上走是丟掉，往下拉是撿回來。
+                // 撤回键：轻点退回上一步；下拉浅档再退一步、深档批量撤回（绿色浮标）。
+                // 点按走 clickable，下拉走 pointerInput，两者互斥：产生位移后 clickable 判定为滑动而取消。
                 Box(
                         modifier = Modifier
-                                .size(buttonSize)
-                                .undoDownSwipe(context, view),
+                                .size(undoButtonSize)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (isUndoPressed) pressedBackColor else Color.Transparent)
+                                .undoDownSwipe(context, view)
+                                .clickable(interactionSource = undoInteractionSource, indication = null) {
+                                        context.audioFeedback(SoundEffect.Click)
+                                        context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
+                                        context.undoLastStep()
+                                },
                         contentAlignment = Alignment.Center
                 ) {
                         Icon(
                                 imageVector = ImageVector.vectorResource(id = R.drawable.icon_undo),
                                 contentDescription = null,
                                 modifier = Modifier.size(iconSize),
-                                tint = if (isDarkMode) Color.White else Color.Black
+                                tint = iconTint
                         )
                 }
-                Box (
+                Box(
                         modifier = Modifier
                                 .clickable(interactionSource = interactionSource, indication = null) {
                                         context.audioFeedback(SoundEffect.Click)
                                         context.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
                                         context.toggleCharacterScriptVariant()
                                 }
-                                .width(buttonSize)
+                                .width(scriptSwitchWidth)
                                 .fillMaxHeight(),
                         contentAlignment = Alignment.Center
                 ) {
@@ -161,8 +178,8 @@ fun ToolBar() {
                         Icon(
                                 imageVector = ImageVector.vectorResource(id = R.drawable.button_dismiss_keyboard),
                                 contentDescription = null,
-                                modifier = Modifier.padding(bottom = 1.dp).size(23.dp),
-                                tint = if (isDarkMode) Color.White else Color.Black
+                                modifier = Modifier.padding(bottom = 1.dp).size(22.dp),
+                                tint = iconTint
                         )
                 }
         }

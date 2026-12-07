@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -210,6 +212,23 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
 
         /** 滑動手勢的跟手浮標狀態；null 表示不顯示。 */
         val swipeHint: MutableStateFlow<SwipeHint?> by lazy { MutableStateFlow(null) }
+
+        private var hintClearTask: Runnable? = null
+        private val hintHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
+
+        /**
+         * 弹一个会自动消失的提示气泡（红色 = 删除类，绿色 = 撤回类）。
+         *
+         * 点完撤回必须有可见反馈：原实现只在手势层联动提示，
+         * 轻点成功或失败都没有任何视觉变化，用户自然认为按键是坏的。
+         */
+        fun showTransientHint(text: String, destructive: Boolean, durationMillis: Long = 1200L) {
+                swipeHint.value = SwipeHint(text = text, destructive = destructive)
+                hintClearTask?.let { task -> hintHandler.removeCallbacks(task) }
+                val task: Runnable = Runnable { swipeHint.value = null }
+                hintClearTask = task
+                hintHandler.postDelayed(task, durationMillis)
+        }
 
         /**
          * 统一提交入口：项目中所有 commitText 都经由这里，保证每次提交都记录长度与内容。
@@ -1771,7 +1790,14 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          */
         private fun recordCharacterBeforeDelete() {
                 val connection: InputConnection = currentInputConnection ?: return
-                val beforeCursor: String = connection.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+                val rawBeforeCursor: CharSequence? = connection.getTextBeforeCursor(2, 0)
+                if (rawBeforeCursor == null) {
+                        // 输入框读不到内容（少数网页、自定义控件）：按自己上屏过的文字推断，
+                        // 否则这一下删掉的字永远撤不回来。
+                        inputHistory.lastCommittedTail(1)?.let { guessed -> inputHistory.recordDeletion(guessed) }
+                        return
+                }
+                val beforeCursor: String = rawBeforeCursor.toString()
                 if (beforeCursor.isEmpty()) return
                 val isSurrogatePair: Boolean = beforeCursor.length >= 2 &&
                         beforeCursor.last().isLowSurrogate() &&
@@ -1830,29 +1856,89 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
 
         /**
-         * 单步撤销：把最近一次删掉的文字写回光标处。
+         * 撤回一步（撤回键轻点 / 浅下拉）。
          *
-         * @return true 表示恢复了内容；false 表示没有可恢复的记录。
+         * 语义参照微信：退回「刚才那一步」，不区分那一步是删字还是上屏。
+         * - 上一步是删除 → 把被删的文字写回光标处；
+         * - 上一步是上屏 → 把那一段文字退掉；
+         * - 栈里没有记录 → 也给出提示，让用户看到按键确实响应了。
+         *
+         * 之前的实现只恢复「被删除的文字」，用户打了字直接点撤回永远没反应，
+         * 于是整颗按键看起来是坏的。这里改成按历史步骤逐步回退。
+         *
+         * @return true 表示确实回退了一步。
          */
-        fun undoLastDeletion(): Boolean {
-                val record: InputHistoryStack.Record = inputHistory.undoLastDeletion() ?: return false
-                commitTextAndRecord(record.text)
-                return true
+        fun undoLastStep(): Boolean {
+                val record: InputHistoryStack.Record = inputHistory.popLastStep() ?: run {
+                        showTransientHint(text = "没有可撤回的步骤", destructive = false, durationMillis = 900L)
+                        return false
+                }
+                if (record.isDeletion) {
+                        commitTextAndRecord(record.text)
+                        showTransientHint(text = "已恢复「${previewOf(record.text)}」", destructive = false)
+                        return true
+                }
+                val removed: Boolean = deleteCharactersBeforeCursor(record.text.length)
+                committedLengthStack.removeLastOrNull()
+                if (removed) {
+                        showTransientHint(text = "已退回「${previewOf(record.text)}」", destructive = false)
+                } else {
+                        showTransientHint(text = "这一处无法退回", destructive = false, durationMillis = 900L)
+                }
+                return removed
         }
 
         /**
-         * 恢复全部：把历史栈里所有被删掉的文字按原顺序写回光标处。
+         * 批量撤回（深下拉）：把本次输入产生的所有步骤按「新 → 旧」逐步回退。
          *
-         * 顺序说明：栈里是「新 → 旧」，在同一光标位置依次插入时后插入的会排在右边，
-         * 因此按「新 → 旧」插入正好还原成原文顺序。
-         *
-         * @return 恢复的记录条数，0 表示没有可恢复的内容。
+         * @return 实际回退的步数。
          */
-        fun restoreAllDeletions(): Int {
-                val deletions: List<String> = inputHistory.drainDeletions()
-                if (deletions.isEmpty()) return 0
-                deletions.forEach { commitTextAndRecord(it) }
-                return deletions.size
+        fun undoAllSteps(): Int {
+                val steps: List<InputHistoryStack.Record> = inputHistory.drainAllSteps()
+                if (steps.isEmpty()) {
+                        showTransientHint(text = "没有可撤回的步骤", destructive = false, durationMillis = 900L)
+                        return 0
+                }
+                var count: Int = 0
+                for (record in steps) {
+                        if (record.isDeletion) {
+                                commitTextAndRecord(record.text)
+                                count += 1
+                        } else if (deleteCharactersBeforeCursor(record.text.length)) {
+                                count += 1
+                        }
+                }
+                committedLengthStack.clear()
+                showTransientHint(text = "已批量撤回 $count 步", destructive = false)
+                return count
+        }
+
+        /** 气泡里的文字预览：太长就截断，避免气泡撑满键盘。 */
+        private fun previewOf(text: String, limit: Int = 4): String {
+                val cleaned: String = text.replace("\n", " ")
+                val short: String = if (cleaned.length <= limit) cleaned else cleaned.take(limit) + "…"
+                return if (short.isBlank()) "上一步" else short
+        }
+
+        /**
+         * 删掉光标前的 [length] 个码元。
+         *
+         * 先读光标前文字再 deleteSurroundingText；读不到（少数网页、自定义输入框）
+         * 就退化成多次模拟删除键，保证「退回上屏文字」至少能退掉内容。
+         */
+        private fun deleteCharactersBeforeCursor(length: Int): Boolean {
+                if (length <= 0) return false
+                val connection: InputConnection = currentInputConnection ?: return false
+                val rawBeforeCursor: CharSequence? = connection.getTextBeforeCursor(length, 0)
+                if (rawBeforeCursor == null) {
+                        // 读不到内容：退化成多次模拟删除键，至少把字退掉
+                        repeat(length.coerceAtMost(32)) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
+                        return true
+                }
+                val beforeCursor: String = rawBeforeCursor.toString()
+                if (beforeCursor.isEmpty()) return false
+                connection.deleteSurroundingText(minOf(length, beforeCursor.length), 0)
+                return true
         }
 
         fun forwardDelete() {
