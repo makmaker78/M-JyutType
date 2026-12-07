@@ -60,4 +60,13 @@ object UserSettingsKey {
         const val ClearHistoryOnSecondSwipe: String = "clear_history_second_swipe"
 
         /** 清空撤銷歷史時是否給一條輕提示（Toast）。 */
+        const val ShowUndoStackClearedNotice: String = "show_undo_stack_cleared_notice"
+
+        /**
+         * App 自身界面文字是否用繁體。
+         *
+         * 只影响设置页、关于页、按钮等「软件外壳」文字，与候选字形、上屏汉字、
+         * 粤拼读音匹配完全无关 —— 打出来的字仍由候选栏那颗【简/繁】键控制。
+         */
+        const val InterfaceTraditional: String = "interface_traditional"
 }

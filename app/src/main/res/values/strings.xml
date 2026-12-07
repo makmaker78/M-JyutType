@@ -223,4 +223,11 @@
     <string name="keyboard_settings_default_script_subtitle">Only changes the text that gets typed. The interface and Jyutping matching stay the same.</string>
     <string name="keyboard_settings_clear_history_second_swipe_title">Clear undo history on the second swipe</string>
     <string name="keyboard_settings_clear_history_second_swipe_subtitle">Up-swipe once to clear the text (still undoable). When the field is already empty, up-swipe again to drop the whole undo history.</string>
+    <string name="keyboard_settings_interface_script_title">Interface language</string>
+    <string name="keyboard_settings_interface_script_simplified">Simplified</string>
+    <string name="keyboard_settings_interface_script_traditional">Traditional</string>
+    <string name="keyboard_settings_interface_script_subtitle">Affects only the app interface (settings, about, buttons). Candidates, committed characters and Jyutping matching stay unchanged.</string>
+    <string name="keyboard_settings_undo_cleared_notice_title">Notice when undo history is cleared</string>
+    <string name="keyboard_settings_undo_cleared_notice_subtitle">Swiping up again on an empty field clears the undo history and shows a short notice.</string>
+    <string name="undo_stack_cleared_notice">Undo history cleared</string>
 </resources>

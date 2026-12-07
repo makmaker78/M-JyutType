@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">粤拼输入法</string>
     <string name="keyboard_name">粤拼</string>
-    <string name="screen_title_home">首䈎</string>
+    <string name="screen_title_home">首页</string>
     <string name="screen_title_jyutping">粤拼</string>
     <string name="screen_title_cantonese">粤语</string>
     <string name="screen_title_about">关于</string>
@@ -223,4 +223,11 @@
     <string name="keyboard_settings_default_script_subtitle">净系改上屏嘅字，界面文字同粤拼读音匹配都唔受影响</string>
     <string name="keyboard_settings_clear_history_second_swipe_title">第二次上滑清空撤销历史</string>
     <string name="keyboard_settings_clear_history_second_swipe_subtitle">上滑一次清空输入框文字（仲可以撤销）；输入框已经空咗，再上滑一次先清走全部撤销历史</string>
+    <string name="keyboard_settings_interface_script_title">界面文字</string>
+    <string name="keyboard_settings_interface_script_simplified">简体</string>
+    <string name="keyboard_settings_interface_script_traditional">繁体</string>
+    <string name="keyboard_settings_interface_script_subtitle">只影响设置页、关于页、按钮呢啲软件界面文字；候选字、上屏汉字同粤拼读音匹配完全唔受影响</string>
+    <string name="keyboard_settings_undo_cleared_notice_title">清空撤销记录时提示</string>
+    <string name="keyboard_settings_undo_cleared_notice_subtitle">输入框空咗再上滑，会清空撤销记录并弹一条提示</string>
+    <string name="undo_stack_cleared_notice">撤销记录已清空</string>
 </resources>

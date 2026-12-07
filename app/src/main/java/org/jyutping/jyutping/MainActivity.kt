@@ -33,6 +33,8 @@ import kotlinx.coroutines.launch
 import org.jyutping.jyutping.extensions.negative
 import org.jyutping.jyutping.speech.TTSProvider
 import org.jyutping.jyutping.utilities.DatabasePreparer
+import org.jyutping.jyutping.utilities.InterfaceLanguage
+import org.jyutping.jyutping.utilities.ProvideInterfaceLanguage
 
 val LocalTTSProvider = staticCompositionLocalOf<TTSProvider?> { null }
 
@@ -55,48 +57,51 @@ class MainActivity : ComponentActivity() {
         override fun onCreate(savedInstanceState: Bundle?) {
                 enableEdgeToEdge()
                 super.onCreate(savedInstanceState)
+                InterfaceLanguage.initialize(applicationContext)
                 lifecycleScope.launch(Dispatchers.IO) {
                         DatabasePreparer.prepare(applicationContext)
                 }
                 if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_INPUT_MEMORY, false)) inputMemoryRequest++
                 setContent {
-                        val navController = rememberNavController()
-                        LaunchedEffect(inputMemoryRequest) {
-                                if (inputMemoryRequest > 0) {
-                                        navController.navigate(Screen.InputMemory.route) { launchSingleTop = true }
-                                        inputMemoryRequest = 0
-                                        intent.removeExtra(EXTRA_INPUT_MEMORY)
+                        ProvideInterfaceLanguage {
+                                val navController = rememberNavController()
+                                LaunchedEffect(inputMemoryRequest) {
+                                        if (inputMemoryRequest > 0) {
+                                                navController.navigate(Screen.InputMemory.route) { launchSingleTop = true }
+                                                inputMemoryRequest = 0
+                                                intent.removeExtra(EXTRA_INPUT_MEMORY)
+                                        }
                                 }
-                        }
-                        val entry by navController.currentBackStackEntryAsState()
-                        val route: String? = entry?.destination?.route
-                        val topTitle: String = stringResource(id = titleOf(route = route))
-                        val canNavigateUp: Boolean = canNavigateUp(route = route)
-                        CompositionLocalProvider(LocalTTSProvider provides ttsProvider) {
-                                AppTheme {
-                                        Scaffold(
-                                                topBar = {
-                                                        TopAppBar(
-                                                                title = { Text(text = topTitle) },
-                                                                navigationIcon = {
-                                                                        if (canNavigateUp) {
-                                                                                IconButton(onClick = { navController.navigateUp() }) {
-                                                                                        Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+                                val entry by navController.currentBackStackEntryAsState()
+                                val route: String? = entry?.destination?.route
+                                val topTitle: String = stringResource(id = titleOf(route = route))
+                                val canNavigateUp: Boolean = canNavigateUp(route = route)
+                                CompositionLocalProvider(LocalTTSProvider provides ttsProvider) {
+                                        AppTheme {
+                                                Scaffold(
+                                                        topBar = {
+                                                                TopAppBar(
+                                                                        title = { Text(text = topTitle) },
+                                                                        navigationIcon = {
+                                                                                if (canNavigateUp) {
+                                                                                        IconButton(onClick = { navController.navigateUp() }) {
+                                                                                                Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
+                                                                                        }
                                                                                 }
-                                                                        }
-                                                                },
-                                                                colors = TopAppBarDefaults.topAppBarColors(
-                                                                        containerColor = colorScheme.secondaryContainer,
-                                                                        navigationIconContentColor = colorScheme.onSecondaryContainer,
-                                                                        titleContentColor = colorScheme.onSecondaryContainer
+                                                                        },
+                                                                        colors = TopAppBarDefaults.topAppBarColors(
+                                                                                containerColor = colorScheme.secondaryContainer,
+                                                                                navigationIconContentColor = colorScheme.onSecondaryContainer,
+                                                                                titleContentColor = colorScheme.onSecondaryContainer
+                                                                        )
                                                                 )
-                                                        )
-                                                },
-                                                bottomBar = { AppBottomBar(navController = navController) },
-                                                containerColor = colorScheme.surfaceContainerHighest
-                                        ) { paddingValues ->
-                                                Box(modifier = Modifier.padding(paddingValues)) {
-                                                        AppContent(navController = navController)
+                                                        },
+                                                        bottomBar = { AppBottomBar(navController = navController) },
+                                                        containerColor = colorScheme.surfaceContainerHighest
+                                                ) { paddingValues ->
+                                                        Box(modifier = Modifier.padding(paddingValues)) {
+                                                                AppContent(navController = navController)
+                                                        }
                                                 }
                                         }
                                 }

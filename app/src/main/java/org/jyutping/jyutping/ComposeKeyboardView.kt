@@ -48,6 +48,7 @@ import org.jyutping.jyutping.numeric.TailoredNumericKeyboard
 import org.jyutping.jyutping.presets.PresetConstant
 import org.jyutping.jyutping.stroke.StrokeKeyboard
 import org.jyutping.jyutping.stroke.TailoredStrokeKeyboard
+import org.jyutping.jyutping.utilities.ProvideInterfaceLanguage
 import splitties.systemservices.windowManager
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -57,6 +58,13 @@ class ComposeKeyboardView(context: Context) : AbstractComposeView(context) {
 
         @Composable
         override fun Content() {
+                ProvideInterfaceLanguage {
+                        KeyboardContentBody()
+                }
+        }
+
+        @Composable
+        private fun KeyboardContentBody() {
                 val ctx = context as JyutpingInputMethodService
                 val needsNumberRow by ctx.needsNumberRow.collectAsState()
                 val isHapticFeedbackOn by ctx.isHapticFeedbackOn.collectAsState()

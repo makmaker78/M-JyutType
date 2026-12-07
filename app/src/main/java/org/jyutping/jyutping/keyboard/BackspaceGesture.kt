@@ -112,10 +112,13 @@ private enum class BackspacePhase {
  *    - 继续滑到 [fastDeleteThresholdDp] → 快速连续删除，每 [fastDeleteIntervalMillis] 删一个；
  *    - 按住不动也会按当前档位的节奏继续删，抬手即停；
  * 4. 向右滑动并松手 → 撤销最近删掉的**一段**文字（一次一段，逐条往前）；
- * 5. 向上滑动并松手 → 分两层，只看「输入框里还有没有东西」：
- *    - 有内容（预编辑拼音或已上屏文字）→ 清空光标前的全部内容，内容进撤销栈，可右滑恢复；
- *    - 本来就是空的 → 再上滑一次才清空**全部撤销历史**（清回收站，不可恢复），
- *      这一层受设置项 [JyutpingInputMethodService.isClearHistoryOnSecondSwipeEnabled] 控制；
+ * 5. 向上滑动 → 按拉动距离分两档：
+ *    - 轻拉（≥16dp）：只退**预览区**（未上屏的拼音缓冲），每 120ms 退一格，
+ *      松手即停，不会一次清光；
+ *    - 重拉（≥48dp）松手：预览区整段直接清掉；预览区本来就空时 →
+ *      清空光标前的已上屏文字（进撤销栈，右滑可还回一段）；输入框也空 →
+ *      清空**全部撤销历史**（清回收站，不可恢复），这一层受设置项
+ *      [JyutpingInputMethodService.isClearHistoryOnSecondSwipeEnabled] 控制；
  * 6. 上滑中途松手、滑回阈值下方再松手、下滑、未达到任何阈值 → 取消，不执行任何操作。
  *
  * 防误触设计：
@@ -132,8 +135,18 @@ private const val fastDeleteThresholdDp: Float = 48f
 /** 右滑撤销：压到 8dp，几乎一动就触发，不必滑到屏幕边缘。 */
 private const val undoThresholdDp: Float = 8f
 
-/** 上滑：单一阈值，清什么由「输入框里有没有东西」决定，不由滑多远决定。 */
-private const val verticalThresholdDp: Float = 16f
+/**
+ * 上滑分两档，按拉动距离区分：
+ * - 轻拉（≥ [lightUpThresholdDp]）：只删预览区（未上屏的拼音缓冲），
+ *   按 [lightDeleteIntervalMillis] 的节奏一个字一个字退，不会一次清光；
+ * - 重拉（≥ [heavyUpThresholdDp]）：预览区整段直接清掉；
+ *   预览区本来就空时，继续按「已上屏文字 → 撤销历史」分层。
+ */
+private const val lightUpThresholdDp: Float = 16f
+private const val heavyUpThresholdDp: Float = 48f
+
+/** 轻拉时退预览区的节奏：按住不放也按这个间隔继续退。 */
+private const val lightDeleteIntervalMillis: Long = 120L
 
 private const val slowDeleteIntervalMillis: Long = 180L
 private const val fastDeleteIntervalMillis: Long = 45L
@@ -174,7 +187,8 @@ fun Modifier.backspaceGesture(
                 } else {
                         0f
                 }
-                val verticalThreshold: Float = verticalThresholdDp.dp.toPx()
+                val lightThreshold: Float = lightUpThresholdDp.dp.toPx() * scale
+                val heavyThreshold: Float = heavyUpThresholdDp.dp.toPx() * scale
 
                 var totalDx: Float = 0f
                 var totalDy: Float = 0f
@@ -350,12 +364,14 @@ fun Modifier.backspaceGesture(
                                                 }
                                         }
                                         else -> {
-                                                // ── 竖直滑动：上滑分两层，只看输入框里还有没有东西 ──
-                                                var isArmed: Boolean = false
+                                                // ── 竖直滑动：上滑按距离分「轻拉 / 重拉」两档 ──
+                                                var isLight: Boolean = false
+                                                var isHeavy: Boolean = false
                                                 var isReleased: Boolean = false
                                                 // 「中途松手取消」：只有收到抬手事件，并且抬手那一刻仍在上滑区内才执行
                                                 var completedByRelease: Boolean = false
                                                 var upwardOffsetAtRelease: Float = 0f
+                                                var lastLightDeleteAt: Long = 0L
                                                 while (isReleased.not()) {
                                                         // 与右滑同样的超时兜底，防止事件被系统吞掉后协程卡死
                                                         val event = withTimeoutOrNull(3000L) { awaitPointerEvent() }
@@ -374,21 +390,49 @@ fun Modifier.backspaceGesture(
                                                         change.consume()
                                                         val upwardOffset: Float = -totalDy
                                                         when {
-                                                                upwardOffset > verticalThreshold -> {
-                                                                        if (isArmed.not()) {
-                                                                                isArmed = true
-                                                                                // 有内容 = 清文字（可撤销）；没内容 = 清撤销历史（不可恢复）
+                                                                upwardOffset >= heavyThreshold -> {
+                                                                        // 重拉：抬手结算，预览区整段清
+                                                                        if (isHeavy.not()) {
+                                                                                isHeavy = true
+                                                                                isLight = false
+                                                                                // 有内容 = 会清点东西（可撤销/可重打）；没内容 = 会清撤销历史（不可恢复）
                                                                                 val hasContent: Boolean = service.hasInputContent()
                                                                                 state.isArmed = hasContent
                                                                                 state.isClearing = hasContent.not()
                                                                                 service.hapticFeedback(view, HapticFeedbackConstants.LONG_PRESS)
                                                                         }
                                                                 }
-                                                                isArmed && upwardOffset < verticalThreshold * 0.6f -> {
-                                                                        // 退回阈值下方 → 解除待命
-                                                                        isArmed = false
-                                                                        state.isArmed = false
-                                                                        state.isClearing = false
+                                                                upwardOffset >= lightThreshold -> {
+                                                                        // 轻拉：只退预览区，一格一格慢慢退
+                                                                        if (isHeavy) {
+                                                                                isHeavy = false
+                                                                                state.isArmed = false
+                                                                                state.isClearing = false
+                                                                        }
+                                                                        if (isLight.not()) {
+                                                                                isLight = true
+                                                                                service.hapticFeedback(view, HapticFeedbackConstants.CLOCK_TICK)
+                                                                                lastLightDeleteAt = 0L
+                                                                        }
+                                                                        if (service.isBuffering.value) {
+                                                                                val now: Long = SystemClock.uptimeMillis()
+                                                                                if (now - lastLightDeleteAt >= lightDeleteIntervalMillis) {
+                                                                                        // backspace() 在缓冲区分支里就是退一格拼音，
+                                                                                        // 不会碰已经上屏的文字
+                                                                                        service.backspace()
+                                                                                        service.audioFeedback(SoundEffect.Delete)
+                                                                                        service.hapticFeedback(view, HapticFeedbackConstants.VIRTUAL_KEY)
+                                                                                        lastLightDeleteAt = now
+                                                                                }
+                                                                        }
+                                                                }
+                                                                else -> {
+                                                                        if (isLight || isHeavy) {
+                                                                                isLight = false
+                                                                                isHeavy = false
+                                                                                state.isArmed = false
+                                                                                state.isClearing = false
+                                                                        }
                                                                 }
                                                         }
                                                         if (change.changedToUpIgnoreConsumed()) {
@@ -398,15 +442,22 @@ fun Modifier.backspaceGesture(
                                                                 break
                                                         }
                                                 }
-                                                if (completedByRelease && upwardOffsetAtRelease > verticalThreshold * 0.6f) {
+                                                if (completedByRelease && upwardOffsetAtRelease >= heavyThreshold * 0.6f) {
                                                         service.audioFeedback(SoundEffect.Delete)
                                                         service.hapticFeedback(view, HapticFeedbackConstants.GESTURE_END)
-                                                        if (service.hasInputContent()) {
-                                                                // 第一层：清空光标前的内容，整段写进撤销栈
-                                                                service.clearInputField()
-                                                        } else if (service.isClearHistoryOnSecondSwipeEnabled.value) {
-                                                                // 第二层：手上已经没东西可清，再滑才清撤销历史
-                                                                service.clearUndoStack()
+                                                        when {
+                                                                service.isBuffering.value -> {
+                                                                        // 重拉第一层：预览区整段清掉（不再一格一格）
+                                                                        service.clearBuffer()
+                                                                }
+                                                                service.hasInputContent() -> {
+                                                                        // 预览区已空、光标前还有已上屏文字 → 清屏，整段写进撤销栈
+                                                                        service.clearInputField()
+                                                                }
+                                                                service.isClearHistoryOnSecondSwipeEnabled.value -> {
+                                                                        // 输入框也空了 → 再上滑才清撤销历史（不可恢复）
+                                                                        service.clearUndoStack()
+                                                                }
                                                         }
                                                 }
                                         }

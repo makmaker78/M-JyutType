@@ -104,12 +104,9 @@ fun SidebarPanel(unitHeight: Dp, modifier: Modifier) {
                                                         }
                                                 )
                                         }
-                                        .background(
-                                                color = if (entry.isSelected) Color.Gray.copy(alpha = 0.5f) else Color.Transparent
-                                        )
-                                        // 選中項不再壓成半高：舊版一選中該項就矮一半，
-                                        // 整列跟著上移，手指抬起時落點已經換成別的讀音，
-                                        // 表現為「要再點一次才生效」。保持等高，只換底色。
+                                        // 不做選中高亮：候選欄本身已經只剩該讀音的字，
+                                        // 再給側欄染色只會多一層視覺噪音。
+                                        // 條目一律等高，按下不位移，避免抬手落點錯位。
                                         .height(unitHeight)
                                         .fillMaxWidth(),
                                 contentAlignment = Alignment.Center

@@ -15,6 +15,7 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
+import android.widget.Toast
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
@@ -104,6 +105,7 @@ import org.jyutping.jyutping.stroke.StrokeLayout
 import org.jyutping.jyutping.stroke.StrokeVirtualKey
 import org.jyutping.jyutping.utilities.DatabasePreparer
 import org.jyutping.jyutping.utilities.InputHistoryStack
+import org.jyutping.jyutping.utilities.InterfaceLanguage
 import org.jyutping.jyutping.utilities.JyutpingSyllableTool
 import kotlin.math.roundToInt
 import kotlin.properties.Delegates
@@ -132,6 +134,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         override fun onCreate() {
                 super.onCreate()
                 savedStateRegistryController.performRestore(null)
+                InterfaceLanguage.initialize(applicationContext)
                 lifecycleScope.launch(Dispatchers.IO) {
                         val isFreshDatabase: Boolean = DatabasePreparer.prepare(applicationContext)
                         memoryHelper.ensureReady()
@@ -212,6 +215,32 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 sharedPreferences.edit {
                         putBoolean(UserSettingsKey.ClearHistoryOnSecondSwipe, isOn)
                 }
+        }
+
+        /**
+         * 清空撤銷歷史時要不要給一條提示。
+         *
+         * 默認開：清回收站是不可恢復的操作，給一句「撤銷記錄已清空」至少讓人知道剛才做了什麼。
+         * 覺得吵可以在設置裡單獨關掉。
+         */
+        val isUndoStackClearedNoticeEnabled: MutableStateFlow<Boolean> by lazy {
+                MutableStateFlow(sharedPreferences.getBoolean(UserSettingsKey.ShowUndoStackClearedNotice, true))
+        }
+        fun updateUndoStackClearedNoticeEnabled(isOn: Boolean) {
+                isUndoStackClearedNoticeEnabled.value = isOn
+                sharedPreferences.edit {
+                        putBoolean(UserSettingsKey.ShowUndoStackClearedNotice, isOn)
+                }
+        }
+
+        /**
+         * App 自身界面文字切簡/繁。
+         *
+         * 只改「软件外壳」文案；候选字形仍由 [characterStandard] 控制，
+         * 所以这里不重算候选、不动输入编码。
+         */
+        fun updateInterfaceTraditional(isOn: Boolean) {
+                InterfaceLanguage.update(applicationContext, isOn)
         }
 
         /**
@@ -1712,8 +1741,8 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 candidates.value = supplementSingleCharacterCandidates(source = filtered, firstSyllable = selected.firstOrNull())
                         }
                 }
-                val highlighted: Set<String> = selectedSidebarEntries.map { it.text }.toSet()
-                sidebarEntries.value = syllables.map { SidebarEntry(text = it, isSelected = it in highlighted) }
+                // 側欄不做高亮：選中哪個讀音，看候選欄只剩那批字就知道了。
+                sidebarEntries.value = syllables.map { SidebarEntry(text = it) }
                 refreshCandidateSyllables()
         }
         private fun clearSidebarEntries() {
@@ -1863,6 +1892,9 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         fun clearUndoStack() {
                 inputHistory.clear()
                 committedLengthStack.clear()
+                if (isUndoStackClearedNoticeEnabled.value) {
+                        Toast.makeText(applicationContext, getString(R.string.undo_stack_cleared_notice), Toast.LENGTH_SHORT).show()
+                }
         }
 
         /**
