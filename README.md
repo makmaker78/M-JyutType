@@ -33,8 +33,8 @@
 
 本仓库保留了上游的完整提交历史，`master` 分支与上游 `master` 完全一致，  
 本版的全部改动都在 `feature/makmaker78-v2` 分支。  
-逐行差异可直接用 GitHub 的跨仓库对比查看：  
-<https://github.com/yuetyam/jyutping-android/compare/master...makmaker78:feature/makmaker78-v2>
+逐行差异可直接看本仓库的对比（`master` 即上游状态，等价于与上游的差异）：  
+<https://github.com/makmaker78/M-JyutType/compare/master...feature/makmaker78-v2>
 
 词库那两个数字可以自己复核：
 
