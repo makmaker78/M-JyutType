@@ -111,6 +111,9 @@ import kotlin.math.roundToInt
 import kotlin.properties.Delegates
 import kotlin.time.Duration.Companion.milliseconds
 
+/** 候選去重鍵的分隔符；用 NUL 保證不會與候選文字本身撞車。 */
+private const val CANDIDATE_KEY_SEPARATOR: String = "\u0000"
+
 class JyutpingInputMethodService: LifecycleInputMethodService(),
         ViewModelStoreOwner,
         SavedStateRegistryOwner {
@@ -1170,6 +1173,49 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
         val candidates: MutableStateFlow<List<Candidate>> by lazy { MutableStateFlow(emptyList()) }
 
+        /**
+         * 候選列表的最後一道整理：去空、去重、保序。
+         *
+         * 這是**純整理**，不參與排序決策：
+         * - 丟掉 text 為空的條目（自定義短語、符號聯想等個別數據源會給空字串，
+         *   進了列表就是一個顯示不出字、點下去也不知道上屏甚麼的空白項）；
+         * - 同一輪裡「同一個字 + 同一個讀音」只留第一次出現的那個，
+         *   位置不動 —— 引擎給的相關度順序原樣保留，所以同一編碼每次的結果都一樣；
+         * - 九鍵原本用 `distinct()`，但 [Candidate.equals] 帶 sessionState，
+         *   這裡補一層與 sessionState 無關的去重，避免重算時 SessionState 變化造成重複項。
+         */
+        private fun sanitizeCandidates(source: List<Candidate>): List<Candidate> {
+                val seen: MutableSet<String> = mutableSetOf()
+                val result: MutableList<Candidate> = mutableListOf()
+                for (candidate in source) {
+                        if (candidate.text.isBlank()) continue
+                        val key: String = if (candidate.isCantonese) {
+                                candidate.text + CANDIDATE_KEY_SEPARATOR + candidate.lexicon.toneFreeRomanization
+                        } else {
+                                candidate.text + CANDIDATE_KEY_SEPARATOR + (candidate.comment ?: PresetString.EMPTY)
+                        }
+                        if (seen.add(key)) result.add(candidate)
+                }
+                return result
+        }
+
+        /**
+         * 統一的候選發布入口：整理 → 寫入 → 同步讀音欄。
+         *
+         * 所有生成候選的路徑（26 鍵、九鍵、拼音／倉頡／筆畫／拆字反查、符號）都必須走這裡。
+         * 舊版只有 26 鍵和九鍵會呼叫 [refreshCandidateSyllables]，反查路徑直接把候選寫進去，
+         * 讀音欄於是停留在上一輪輸入的讀音上 —— 點進去看不到任何字，就是
+         * 「左侧列出讀音、右侧此讀音暫無候選」的直接來源。
+         *
+         * @param display 要顯示的候選（可已截斷）
+         * @param syllableSource 讀音欄的計算池，預設與 display 相同；需要保留完整池時單獨傳入
+         */
+        private fun publishCandidates(display: List<Candidate>, syllableSource: List<Candidate> = display) {
+                val clean: List<Candidate> = sanitizeCandidates(display)
+                candidates.value = clean
+                refreshCandidateSyllables(source = if (syllableSource === display) clean else syllableSource)
+        }
+
         //region 候選讀音篩選（只作用於「更多」展開頁的顯示層）
         /**
          * 目前選中的讀音（帶聲調音節，例如 "hou2"）。null 表示不篩選、顯示全部。
@@ -1185,7 +1231,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         val candidateSyllables: MutableStateFlow<List<String>> by lazy { MutableStateFlow(emptyList()) }
 
         /**
-         * 依目前 [candidates] 重新計算可篩選讀音，並校正失效的篩選值。
+         * 依目前候選池重新計算可篩選讀音，並校正失效的篩選值。
          * 由候選寫入後統一呼叫；篩選值若已不在新候選中，自動回到「全部」。
          *
          * 時序（對標微信/搜狗組詞篩選）：只取每個候選的**第一個音節**去聲調、去重。
@@ -1193,26 +1239,29 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          * 不能在選定第一個字之前提前列出。選定第一個字後，引擎用剩餘編碼重新生成候選，
          * 此方法被再次呼叫，首音節自然變成下一個字，讀音列表隨之更新。
          *
+         * 列表**永遠**等於「當前候選池裡真實出現過的讀音」：
+         * 舊版在篩選期間做「只增不減」的合併，換輸入或重新生成後會殘留上一輪的讀音，
+         * 點進去看不到任何字（就是「此讀音暫無候選」那一幕）。去掉合併後，
+         * 沒有候選的讀音不可能出現在欄裡；若正在篩選的讀音剛好消失，直接回到「全部」，
+         * 不會把用戶鎖死在一個空列表上。
+         *
          * 去聲調：`gei2` → `gei`；同讀音不同聲調合併為一項。
+         *
+         * @param source 候選「全量池」。26 鍵傳未截斷的引擎結果，九鍵傳未篩選的原始候選，
+         *               這樣列表不會因為顯示上限（120 / 240 條）而少掉本來有字的讀音。
          */
-        private fun refreshCandidateSyllables() {
-                val fresh: List<String> = candidates.value.asSequence()
-                        .filter { it.isCantonese }
+        private fun refreshCandidateSyllables(source: List<Candidate> = candidates.value) {
+                val fresh: List<String> = source.asSequence()
+                        .filter { it.isCantonese && it.text.isNotBlank() }
                         .map { candidate -> JyutpingSyllableTool.firstWithoutTone(candidate.lexicon.romanization) }
                         .filter { it.isNotEmpty() }
                         .distinct()
                         .toList()
+                candidateSyllables.value = fresh
                 val current: String? = syllableFilter.value
-                if (current == null) {
-                        candidateSyllables.value = fresh
-                        return
+                if (current != null && fresh.none { it == current }) {
+                        syllableFilter.value = null
                 }
-                // 篩選進行中：左欄只增不減。
-                // 舊版這裡直接換成 fresh，只要候選因任何原因重新生成（換聲調、補字、
-                // 上屏前重算），fresh 就可能只剩當前這一個讀音 —— 左欄隨即縮成一項，
-                // 用戶再也點不到別的讀音，看起來就像「鎖死在這個篩選裡」。
-                val merged: List<String> = fresh + candidateSyllables.value.filterNot { fresh.contains(it) }
-                candidateSyllables.value = merged
         }
 
         /**
@@ -1311,10 +1360,13 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 charset = characterStandard.value,
                                 sessionState = sessionState
                         )
+                        // 先整理（去空、去重、保序），後面的預編輯文字與候選顯示都用這一份：
+                        // 保證「列表第一項」永遠是可上屏的實字，不會指向被丟掉的空條目。
+                        val visible: List<Candidate> = sanitizeCandidates(suggestions)
                         val mark: String = run {
                                 val isPeculiar = events.any { it.case.isCapitalized } || keys.any { it.isSyllableLetter.negative }
                                 if (isPeculiar) return@run events.previewMarkNormalized()
-                                val firstCandidate = suggestions.firstOrNull()
+                                val firstCandidate = visible.firstOrNull()
                                 if (firstCandidate?.lexicon?.inputCount == keys.size) return@run firstCandidate.lexicon.mark
                                 val bestScheme = segmentation.firstOrNull()
                                 val leadingLength: Int = bestScheme?.schemeLength ?: 0
@@ -1327,8 +1379,9 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         }
                         withContext(Dispatchers.Main) {
                                 currentInputConnection.setComposingText(mark, 1)
-                                candidates.value = suggestions.take(120)
-                                refreshCandidateSyllables()
+                                // 顯示上限仍是 120 條；讀音欄用未截斷的完整池計算，
+                                // 避免「明明有字，卻因為排在 120 名之後而不顯示讀音」。
+                                publishCandidates(visible.take(120), syllableSource = visible)
                                 updateInputSessionStates()
                         }
                 }
@@ -1357,7 +1410,8 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         }
                         // 上限從 120 提到 240：多字候選會擠掉單字候選，
                         // 放寬後再配合 updateSidebarEntries 的單字補回，避免選音後缺字。
-                        val suggestions = collected.distinct().take(240)
+                        // 先去掉空條目與重複項（同一字同一讀音只留一次），再截斷。
+                        val suggestions = sanitizeCandidates(collected).take(240)
                         // 聲調快捷輸入：若已綁定聲調，候選按首音節聲調重排。
                         // 聲調相符的候選排在前面，其餘保留在後面（不清空），
                         // 這樣用戶仍能看到其他聲調的字，不會因一次點錯就無字可選。
@@ -1448,7 +1502,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                         withContext(Dispatchers.Main) {
                                                 updateCompositionType(CompositionType.Pinyin)
                                                 currentInputConnection.setComposingText(mark, 1)
-                                                candidates.value = suggestions
+                                                publishCandidates(suggestions)
                                                 updateInputSessionStates()
                                         }
                                 }
@@ -1469,7 +1523,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 withContext(Dispatchers.Main) {
                                         updateCompositionType(CompositionType.Cangjie)
                                         currentInputConnection.setComposingText(mark, 1)
-                                        candidates.value = suggestions
+                                        publishCandidates(suggestions)
                                         updateInputSessionStates()
                                 }
                         }
@@ -1492,7 +1546,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                                 updateCompositionType(CompositionType.Stroke)
                                         }
                                         currentInputConnection.setComposingText(mark, 1)
-                                        candidates.value = suggestions
+                                        publishCandidates(suggestions)
                                         updateInputSessionStates()
                                 }
                         }
@@ -1526,7 +1580,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                         val mark: String = if (keys.isEmpty()) bufferText.take(1) else (bufferText.take(1) + PresetString.SPACE + tailMark)
                                         withContext(Dispatchers.Main) {
                                                 currentInputConnection.setComposingText(mark, 1)
-                                                candidates.value = suggestions
+                                                publishCandidates(suggestions)
                                                 updateInputSessionStates()
                                         }
                                 }
@@ -1545,7 +1599,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         if (keys.isEmpty()) {
                                 withContext(Dispatchers.Main) {
                                         currentInputConnection.setComposingText(VirtualInputKey.letterR.text, 1)
-                                        candidates.value = emptyList()
+                                        publishCandidates(emptyList())
                                         updateInputSessionStates()
                                 }
                         } else {
@@ -1564,7 +1618,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 val mark: String = VirtualInputKey.letterR.text + PresetString.SPACE + tailMark
                                 withContext(Dispatchers.Main) {
                                         currentInputConnection.setComposingText(mark, 1)
-                                        candidates.value = suggestions
+                                        publishCandidates(suggestions)
                                         updateInputSessionStates()
                                 }
                         }
@@ -1582,7 +1636,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         val mark: String = if (combos.isEmpty()) VirtualInputKey.letterQ.text else (VirtualInputKey.letterQ.text + PresetString.SPACE + tailMark)
                         withContext(Dispatchers.Main) {
                                 currentInputConnection.setComposingText(mark, 1)
-                                candidates.value = suggestions
+                                publishCandidates(suggestions)
                                 updateInputSessionStates()
                         }
                 }
@@ -1728,29 +1782,30 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 // 側欄讀音**永遠**以未篩選的完整候選計算。
                 // 舊版篩選後會把 sidebarEntries 換成「只剩選中那一項」，其他讀音從此點不到，
                 // 用戶只能先上屏、或再點同一個音「回彈」，看起來就像卡死在該篩選裡。
+                // 讀音一律用 firstWithoutTone 取（與展開頁篩選欄同一套規則），
+                // 空候選直接跳過：沒有字可出的讀音不該出現在欄裡。
                 val syllables: List<String> = toneOrdered.mapNotNull { item ->
-                        if (item.isNotCantonese) null else item.lexicon.romanization.split(PresetString.SPACE).firstOrNull()?.dropLast(1)
+                        if (item.isNotCantonese || item.text.isBlank()) null else JyutpingSyllableTool.firstWithoutTone(item.lexicon.romanization).ifEmpty { null }
                 }.distinct()
-                when {
-                        shouldRefresh || selected.isEmpty() -> {
-                                candidates.value = toneOrdered
-                                selectedSidebarEntries = emptyList()
+                val display: List<Candidate> = if (shouldRefresh || selected.isEmpty()) {
+                        selectedSidebarEntries = emptyList()
+                        toneOrdered
+                } else {
+                        val selectedCount: Int = selected.size
+                        val filtered: List<Candidate> = toneOrdered.filter { item ->
+                                val parts: List<String> = item.lexicon.romanization.filterNot { it.isCantoneseToneDigit }.split(PresetString.SPACE)
+                                return@filter if (parts.size < selectedCount) selected.take(parts.size) == parts else parts.take(selectedCount) == selected
                         }
-                        else -> {
-                                val selectedCount: Int = selected.size
-                                val filtered: List<Candidate> = toneOrdered.filter { item ->
-                                        val parts: List<String> = item.lexicon.romanization.filterNot { it.isCantoneseToneDigit }.split(PresetString.SPACE)
-                                        return@filter if (parts.size < selectedCount) selected.take(parts.size) == parts else parts.take(selectedCount) == selected
-                                }
-                                // 選音後補回單字候選：多字詞會把單字擠出列表，而單字的
-                                // anchors_9key 只有首字母碼，按錨點查會落進幾千條的大池子裡被截斷。
-                                // 這裡用首音節的完整拼碼精確補回，保證「選了 wan 就一定能看到云」。
-                                candidates.value = supplementSingleCharacterCandidates(source = filtered, firstSyllable = selected.firstOrNull())
-                        }
+                        // 選音後補回單字候選：多字詞會把單字擠出列表，而單字的
+                        // anchors_9key 只有首字母碼，按錨點查會落進幾千條的大池子裡被截斷。
+                        // 這裡用首音節的完整拼碼精確補回，保證「選了 wan 就一定能看到云」。
+                        supplementSingleCharacterCandidates(source = filtered, firstSyllable = selected.firstOrNull())
                 }
                 // 側欄不做高亮：選中哪個讀音，看候選欄只剩那批字就知道了。
                 sidebarEntries.value = syllables.map { SidebarEntry(text = it) }
-                refreshCandidateSyllables()
+                // 展開頁的讀音篩選欄與九鍵側欄同源：都以「未篩選的完整候選」計算，
+                // 所以欄裡出現的每個讀音，右側一定能篩出候選。
+                publishCandidates(display, syllableSource = toneOrdered)
         }
         private fun clearSidebarEntries() {
                 sidebarEntries.value = emptyList()

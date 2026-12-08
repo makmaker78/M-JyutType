@@ -93,10 +93,13 @@ fun CandidateBoard(height: Dp, isPhysicalKeyboard: Boolean = false) {
         // 後續音節屬於後面的字，須選定前一個字、候選重新生成後才會出現。
         // 不過濾、不重算、不寫回 context.candidates，故打字編碼、選詞、上屏、撤回、手勢都不受影響。
         val candidates: List<Candidate> = remember(allCandidates, syllableFilter) {
+                // 空候選一律不進顯示層：個別數據源（自定義短語、符號聯想）可能給出空字串，
+                // 展開頁就會出現一個點不到、也刪不掉的空白項，看起來像「第一項是空的」。
+                val visible: List<Candidate> = allCandidates.filter { it.text.isNotBlank() }
                 if (syllableFilter == null) {
-                        allCandidates
+                        visible
                 } else {
-                        allCandidates.filter { candidate ->
+                        visible.filter { candidate ->
                                 candidate.isCantonese &&
                                         JyutpingSyllableTool.firstWithoutTone(candidate.lexicon.romanization) == syllableFilter
                         }
@@ -117,7 +120,10 @@ fun CandidateBoard(height: Dp, isPhysicalKeyboard: Boolean = false) {
                                 val candidate = candidates[index]
                                 val maxWidth: Dp = if (rows.isEmpty()) (candidateAreaWidth - collapseWidth) else candidateAreaWidth
                                 val length: Dp = candidate.width()
-                                if (rowWidth < (maxWidth - length)) {
+                                // cache.isEmpty() 必須先收下當前候選：首個候選若比一整行還寬
+                                // （長詞、窄屏、或扣掉折疊按鈕後空間不足），舊條件會 push 一個
+                                // candidates 為空的 CandidateRow —— 這正是「下拉第一項空白」的來源。
+                                if (cache.isEmpty() || rowWidth < (maxWidth - length)) {
                                         cache.add(candidate)
                                         rowWidth += length
                                 } else {
@@ -128,8 +134,9 @@ fun CandidateBoard(height: Dp, isPhysicalKeyboard: Boolean = false) {
                                         rowWidth = length
                                 }
                         }
-                        val lastRow = CandidateRow(identifier = rowID, candidates = cache)
-                        rows.add(lastRow)
+                        if (cache.isNotEmpty()) {
+                                rows.add(CandidateRow(identifier = rowID, candidates = cache))
+                        }
                         rows
                 }
         }
