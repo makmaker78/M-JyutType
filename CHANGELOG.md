@@ -16,7 +16,6 @@
   [Unicode Unihan](https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip) `kCantonese`
   （Unicode Terms of Use）。來源與許可記錄見 `THIRD_PARTY_LEXICON_NOTICES.md`。
   過濾規則：純漢字（含擴展 A/B 區）、長度 ≤10、多字詞音節數 = 字數、與原詞庫去重。
-  *莞寶片（東莞／寶安／圍頭）未收錄 —— 無許可允許再分發的公開詞表，不編造讀音。*
 - **在線增量熱詞更新**：僅 WiFi、下載校驗哈希、自動去重，無需重裝 APK。
 - **退格鍵手勢**（`keyboard/BackspaceGesture.kt`，三處退格鍵統一接入）：
   - 單擊 = 刪一字（**刪前記錄內容，故單擊也可撤銷**）
