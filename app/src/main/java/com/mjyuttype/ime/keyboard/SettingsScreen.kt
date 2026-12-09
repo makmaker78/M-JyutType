@@ -133,6 +133,7 @@ fun SettingsScreen(height: Dp) {
         val isWifiOnlyLexiconUpdateOn by context.isWifiOnlyLexiconUpdateOn.collectAsState()
         val backspaceSwipeSensitivity by context.backspaceSwipeSensitivity.collectAsState()
         val isToneShortcutOn by context.toneShortcutEnabled.collectAsState()
+        val isStrictToneCheckOn by context.strictToneCheck.collectAsState()
         val isClearHistoryOnSecondSwipe by context.isClearHistoryOnSecondSwipeEnabled.collectAsState()
         val isUndoStackClearedNoticeOn by context.isUndoStackClearedNoticeEnabled.collectAsState()
         val isTransferringMemory by InputMemoryHelper.shared(context).isTransferring.collectAsState()
@@ -653,6 +654,34 @@ fun SettingsScreen(height: Dp) {
                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
                                                 )
                                         }
+                                }
+                        }
+                        item {
+                                SettingsSection(title = stringResource(id = R.string.settings_section_sound_nine_key), tint = tintColor, backColor = backColor) {
+                                        SettingsSwitchRow(
+                                                title = stringResource(id = R.string.keyboard_settings_strict_tone_check_title),
+                                                icon = Icons.Outlined.Keyboard,
+                                                tint = tintColor,
+                                                iconContainerColor = iconContainerColor,
+                                                accentColor = accentColor,
+                                                checked = isStrictToneCheckOn
+                                        ) {
+                                                context.audioFeedback(SoundEffect.Click)
+                                                view.performHapticFeedback(if (it) onHaptic else offHaptic)
+                                                context.updateStrictToneCheck(it)
+                                        }
+                                        Text(
+                                                text = stringResource(id = R.string.keyboard_settings_strict_tone_check_subtitle),
+                                                color = tintColor.copy(alpha = 0.6f),
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                        )
+                                        Text(
+                                                text = stringResource(id = R.string.keyboard_settings_sound_nine_key_tone_map),
+                                                color = tintColor.copy(alpha = 0.6f),
+                                                fontSize = 11.sp,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+                                        )
                                 }
                         }
                         item {

@@ -238,6 +238,7 @@ private fun CharacterSyllableView(unit: DisplayUnit, annotationLength: Int, isDa
                 horizontalAlignment = Alignment.CenterHorizontally
         ) {
                 Text(
+                        // 讀音保持原樣（gei2），不做上標。
                         text = annotation,
                         color = if (isDarkMode) Color.White else Color.Black,
                         autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 12.sp),

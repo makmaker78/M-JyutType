@@ -50,6 +50,15 @@ object UserSettingsKey {
          */
         const val ToneShortcutEnabled: String = "tone_shortcut_enabled"
 
+        /**
+         * 「嚴格聲調校驗（學習專用）」。
+         *
+         * 只作用於第 5 套音區九鍵，默認關閉：關閉時聲調只把相符的字排到前面、
+         * 其餘字照樣保留；開啟後才剔除聲調不符的讀音，供練習正音使用。
+         * 不影響原有四套方案的聲調快捷行為。
+         */
+        const val StrictToneCheck: String = "sound_nine_key_strict_tone_check"
+
         /** 候選欄功能條是否顯示「簡/繁」切換鍵。關閉後仍可在設置頁切換字形。 */
         const val ScriptSwitchKeyVisible: String = "script_switch_key_visible"
 

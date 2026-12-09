@@ -63,6 +63,8 @@ fun CandidateView(
                 ) {
                         Color.Transparent
                         Text(
+                                // 候選列讀音保持原樣（nei5），不做上標：
+                                // 上標只屬於「按鍵那一層」的顯示，候選列改了反而不好認。
                                 text = if (candidate.isCantonese) (candidate.comment ?: PresetString.SPACE) else PresetString.SPACE,
                                 modifier = Modifier
                                         .padding(vertical = 2.dp)
@@ -127,6 +129,7 @@ fun AltCandidateView(
         ) {
                 if (candidate.isCantonese && commentStyle.isAbove) {
                         Text(
+                                // 候選列讀音保持原樣（nei5），不做上標。
                                 text = candidate.comment ?: PresetString.SPACE,
                                 color = textColor,
                                 autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 12.sp),

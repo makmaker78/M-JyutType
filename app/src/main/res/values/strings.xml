@@ -24,8 +24,8 @@
     <string name="guide_stroke_reverse_lookup_body">Start with “x”, then enter Stroke code. For example, “xwsad” → “木”.</string>
     <string name="guide_structure_reverse_lookup_heading">Lookup Jyutping with character components</string>
     <string name="guide_structure_reverse_lookup_body">Start with “q”, then enter the Jyutping of the components. For example, “qmukmuk” → “林”.</string>
-    <string name="guide_layouts_heading">Four Input Layouts</string>
-    <string name="guide_layouts_body">26-Key: full QWERTY for Jyutping\n26-Key Triple: up to three keys per syllable\nJyutping 9-Key: letters grouped on a nine-key pad\n9-Key Lookup: press R / V / X / Q at the top-left corner</string>
+    <string name="guide_layouts_heading">Six Input Layouts</string>
+    <string name="guide_layouts_body">26-Key: full QWERTY for Jyutping\n26-Key Triple: up to three keys per syllable\nJyutping 9-Key: letters grouped on a nine-key pad\n9-Key Lookup: press R / V / X / Q at the top-left corner, hold for tone 1\nLarge 9-Key Phonetic: large keys grouped by onset, vowel and coda (experimental)\n15-Key Phonetic: the same idea on a 4+4+4+3 grid — the bottom row is three wide keys, no tone input (experimental)</string>
     <string name="guide_layouts_note">Switch layouts from the keyboard icon in the toolbar; the picker closes automatically once you choose</string>
     <string name="guide_abbreviated_input_heading">Quick Input with Initials</string>
     <string name="guide_abbreviated_input_row1">Type faster by entering only syllable initials (e.g., “nh” → “你好”).</string>
@@ -124,6 +124,13 @@
     <string name="keyboard_layout_layout_triple_stroke">Triple-Stroke</string>
     <string name="keyboard_layout_layout_nine_key">Jyutping 9-Key</string>
     <string name="keyboard_layout_layout_nine_key_reverse">9-Key Lookup</string>
+    <string name="keyboard_layout_layout_sound_nine_key">Large 9-Key Phonetic (Experimental)</string>
+    <string name="keyboard_layout_layout_sound_sixteen_key">15-Key Phonetic (Experimental)</string>
+    <string name="settings_section_sound_nine_key">Large 9-Key Phonetic (Experimental)</string>
+    <string name="keyboard_settings_strict_tone_check_title">Strict Tone Check (Learning)</string>
+    <string name="keyboard_settings_strict_tone_check_subtitle">Off by default: a chosen tone only moves matching words to the front, other tones stay selectable. Turn on to hide words with a different tone.</string>
+    <string name="keyboard_settings_sound_nine_key_tone_map">Long-press the first six keys for tones 1-6; the last three keys do not set a tone. A tone applies only to the syllable just typed.</string>
+    <string name="keyboard_new_line">Enter</string>
     <string name="keyboard_return_confirm">Confirm</string>
     <string name="editing_panel_key_back">Back</string>
     <string name="editing_panel_key_backspace">Delete</string>
@@ -205,7 +212,7 @@
     <string name="about_changelog_heading">About this build</string>
     <string name="about_update_heading">What this build adds and changes</string>
     <string name="about_update_subtitle">A customized build of yuetyam\'s open-source Jyutping IME (v0.68.0)</string>
-    <string name="about_update_body">Changes in 1.0.2:\nFixed a brief colour flash when the screen wakes; the reading list now shows only readings with matching words and a clearer selected highlight; readings and candidates stay in sync, so switching no longer leaves blank results or an empty-candidate notice.\n\nSettings page:\nHome now splits into Keyboard / Typing / Candidates &amp; Lexicon / About, with grouped cards on each sub-page instead of the old single long list.\n\nBackspace gestures:\nTap to delete one character, long-press to repeat, swipe left to delete slowly or quickly, swipe right to undo, swipe up to clear.\n\nUndoable deletions:\nEvery delete action is recorded as its own segment, so one swipe right restores just one segment; only a further swipe up on an empty field clears the undo history.\n\nNew nine-key layout:\nOne more layout next to the originals: a nine-key pad whose corner key is AA, entering both letters in a single press.\n\n123 and symbol keys:\nShort press opens the number page, long press opens the symbol page; on the number page the equals and plus keys become a newline key, so mis-taps do not land on a symbol.\n\nTone shortcut:\nLong-press AA / ABC / DEF / GHI / JKL / MNO in nine-key to set tone 1-6 for the current syllable.\n\nReading filter:\nTap a reading on the expanded page for a temporary filter that ends once a character is committed; nine-key no longer drops single characters after a reading is picked.\n\nLexicon:\n253,521 entries with online updates.</string>
+    <string name="about_update_body">1.0.3: Two new experimental layouts\nLarge 9-Key Phonetic (experimental, big keys) and 15-Key Phonetic (experimental). Both add position-biased weighting inside each key: where you tap nudges the ranking and never locks in a candidate.\n\n1.0.2: Colour flash and reading sync fixes\nFixed a brief colour flash when the screen wakes; the reading list now shows only readings that have matching words, with a clearer selected highlight; readings and candidates stay in sync, so switching no longer leaves blank results or an empty-candidate notice.\n\n1.0.1: First customised build\nSettings split into Keyboard / Typing / Candidates &amp; Lexicon / About with grouped cards; backspace gestures (tap to delete, long-press to repeat, swipe left to delete fast or slow, swipe right to undo, swipe up to clear); undoable deletions recorded one segment at a time; a new nine-key layout whose corner key is AA; 123 and symbol keys with separate number and symbol pages; tone shortcut on AA / ABC / DEF / GHI / JKL / MNO; reading filter in sync with candidates; lexicon grown to 253,521 entries with online updates.</string>
     <string name="about_app_heading">About this app</string>
     <string name="about_app_subtitle">Original project, licence and credits</string>
     <string name="about_app_body">A personal customized build based on yuetyam\'s open-source Jyutping IME (v0.68.0, CC0-1.0). Not affiliated with the original author.\n\nThe Cantonese lexicon comes from rime-cantonese (CC BY 4.0) and Unicode Unihan; copyright belongs to their respective authors. Source stays under the original licence.</string>

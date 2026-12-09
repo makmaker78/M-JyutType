@@ -150,6 +150,8 @@ fun SpecialKey(modifier: Modifier) {
                         ),
                 contentAlignment = Alignment.Center
         ) {
+                // 左上角 AA 兼聲調 1，與音區九鍵第一格一致；快捷關閉時不顯示。
+                NineKeyDigitBadge(tone = if (toneShortcutEnabled) 1 else null, isDarkMode = isDarkMode)
                 Text(
                         text = "AA",
                         color = if (isDarkMode) Color.White else Color.Black,

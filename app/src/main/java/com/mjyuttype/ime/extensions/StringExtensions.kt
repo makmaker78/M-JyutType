@@ -71,6 +71,29 @@ fun String.markFormatted(): String {
 val String.toneDigitOnly: String
         get() = this.filter { it.isCantoneseToneDigit }
 
+/** 聲調數字對應的上標字元。 */
+private val ToneSuperscripts: Map<Char, Char> = mapOf(
+        '1' to '\u00B9', '2' to '\u00B2', '3' to '\u00B3',
+        '4' to '\u2074', '5' to '\u2075', '6' to '\u2076',
+        '7' to '\u2077', '8' to '\u2078', '9' to '\u2079'
+)
+
+/**
+ * 把粵拼讀音裡的聲調數字寫成上標：`nei5 hou2` → `nei⁵ hou²`。
+ *
+ * 只轉換「緊跟在拉丁小寫字母後面」的 1–9，其餘數字原樣保留，
+ * 所以不會誤傷詞語裡的普通數字。與音區鍵盤的上屏預覽（[com.mjyuttype.ime.models.SoundGrid]）
+ * 用同一種寫法，全鍵盤的讀音看起來才是一套。
+ */
+fun String.toneSuperscripted(): String = buildString(length) {
+        var previous: Char = ' '
+        for (character in this@toneSuperscripted) {
+                val superscript: Char? = if (previous in 'a'..'z') ToneSuperscripts[character] else null
+                append(superscript ?: character)
+                previous = character
+        }
+}
+
 /** Romanization with Cantonese tone digits stripped */
 fun String.strippedTones(): String = this.filterNot { it.isCantoneseToneDigit }
 

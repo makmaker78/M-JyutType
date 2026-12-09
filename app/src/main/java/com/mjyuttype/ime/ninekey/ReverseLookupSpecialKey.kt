@@ -92,6 +92,7 @@ fun ReverseLookupSpecialKey(modifier: Modifier) {
         val isDarkMode by context.isDarkMode.collectAsState()
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
         val cangjieVariant by context.cangjieVariant.collectAsState()
+        val toneShortcutEnabled by context.toneShortcutEnabled.collectAsState()
         val density = LocalDensity.current
         val keyShape = RoundedCornerShape(PresetConstant.largeKeyCornerRadius.dp)
         val shapeInset = 3.dp
@@ -100,10 +101,32 @@ fun ReverseLookupSpecialKey(modifier: Modifier) {
         var baseSize by remember { mutableStateOf(Size.Zero) }
         var isTouching by remember { mutableStateOf(false) }
         var isLongPressing by remember { mutableStateOf(false) }
+
+        /**
+         * 長按是否已經被「定第 1 聲」用掉。
+         *
+         * 這一格在九鍵反查方案裡佔的是原本 AA 的位置，但內容是 R / V / X / Q，
+         * 長按本來留給反查方式選擇器。兩種長按靠**有沒有緩衝區**分開：
+         * 還沒開始打（無緩衝）→ 選反查方式；已經有字母在組字 → 定第 1 聲。
+         * 這樣九鍵反查也能定 1 聲，與另一套九鍵（AA 鍵）一致。
+         */
+        var isToneLongPressing by remember { mutableStateOf(false) }
         var selectedIndex by remember { mutableIntStateOf(0) }
         var distance by remember { mutableFloatStateOf(0F) }
         LaunchedEffect(isTouching) {
-                if (isTouching && isBuffering.negative) {
+                if (isTouching.not()) return@LaunchedEffect
+                if (isBuffering) {
+                        // 已經有字母在組字：長按＝為當前音節定第 1 聲（與 AA 鍵同一套手勢）。
+                        if (toneShortcutEnabled.not() || context.canBindToneOne().not()) return@LaunchedEffect
+                        delay(ToneLongPressMillis.milliseconds)
+                        if (isTouching && isBuffering) {
+                                isToneLongPressing = true
+                                context.audioFeedback(SoundEffect.Click)
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                context.bindTone(context.aaKeyTone)
+                        }
+                } else {
+                        // 還沒開始打：長按展開反查方式選擇器（原版行為）。
                         delay(300L.milliseconds)
                         if (isTouching && isBuffering.negative) {
                                 isLongPressing = true
@@ -125,7 +148,9 @@ fun ReverseLookupSpecialKey(modifier: Modifier) {
                                                         val event = awaitPointerEvent()
                                                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                                         if (change.changedToUp()) {
-                                                                if (isLongPressing) {
+                                                                if (isToneLongPressing) {
+                                                                        // 聲調在長按成立那一刻就綁好了，抬手不再送撇號或其他鍵。
+                                                                } else if (isLongPressing) {
                                                                         context.audioFeedback(SoundEffect.Input)
                                                                         view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                                                                         val virtual = triggers.getOrNull(selectedIndex)
@@ -166,6 +191,7 @@ fun ReverseLookupSpecialKey(modifier: Modifier) {
                                                 selectedIndex = 0
                                                 distance = 0F
                                                 isLongPressing = false
+                                                isToneLongPressing = false
                                                 isTouching = false
                                         }
                                 }
@@ -296,5 +322,11 @@ fun ReverseLookupSpecialKey(modifier: Modifier) {
                                 }
                         }
                 }
+                // 鍵頂數字放在最後才不會被鍵面背景蓋掉：只有「長按真的會定聲調」時才標 1；
+                // 反查選擇器狀態下長按做的是另一件事，標了數字反而騙人。
+                NineKeyDigitBadge(
+                        tone = if (toneShortcutEnabled && isBuffering) context.aaKeyTone else null,
+                        isDarkMode = isDarkMode
+                )
         }
 }

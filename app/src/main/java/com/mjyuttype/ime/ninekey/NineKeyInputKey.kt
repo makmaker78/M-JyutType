@@ -85,6 +85,32 @@ private enum class ToneKeyPhase {
  *   長按成立時先把剛寫入的字母撤回（[JyutpingInputMethodService.nineKeyRevertLast]），
  *   再綁定聲調——這樣長按就不會殘留一個多餘的字母。
  */
+/**
+ * 九鍵鍵頂的聲調數字（AA=1、ABC=2 … WXYZ=9）。
+ *
+ * 與音區九鍵同一套寫法：9sp、極淺、貼在鍵頂正中，只作提示，
+ * 不壓字母、不做底色膠囊——長按這格會綁第幾聲，看一眼就知道。
+ */
+@Composable
+internal fun androidx.compose.foundation.layout.BoxScope.NineKeyDigitBadge(
+        tone: Int?,
+        isDarkMode: Boolean
+) {
+        // 傳 null 就不畫：聲調快捷關閉時長按沒有作用，標了數字反而是騙人。
+        // 音區九鍵也是同一規則（tone 為 null 時不顯示）。
+        if (tone == null) return
+        Text(
+                text = tone.toString(),
+                modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 2.dp),
+                color = if (isDarkMode) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.26f),
+                fontSize = 9.sp,
+                lineHeight = 10.sp,
+                maxLines = 1
+        )
+}
+
 @Composable
 fun NineKeyInputKey(
         key: KeypadCombo,
@@ -190,6 +216,8 @@ fun NineKeyInputKey(
                         ),
                 contentAlignment = Alignment.Center
         ) {
+                // 鍵頂數字與音區九鍵一致：ABC=2 … WXYZ=9；聲調快捷關閉時一併隱藏。
+                NineKeyDigitBadge(tone = if (toneShortcutEnabled) key.digit else null, isDarkMode = isDarkMode)
                 Text(
                         text = key.text,
                         color = if (isDarkMode) Color.White else Color.Black,

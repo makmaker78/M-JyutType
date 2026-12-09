@@ -24,7 +24,6 @@ import com.mjyuttype.ime.keyboard.CantoneseNumberRow
 import com.mjyuttype.ime.keyboard.NewLineKey
 import com.mjyuttype.ime.keyboard.ToolBar
 import com.mjyuttype.ime.models.KeyboardForm
-import com.mjyuttype.ime.models.KeyboardLayout
 import com.mjyuttype.ime.models.KeypadCombo
 import com.mjyuttype.ime.presets.AltPresetColor
 import com.mjyuttype.ime.presets.PresetColor
@@ -41,6 +40,12 @@ fun NineKeyKeyboard(keyHeight: Dp) {
         val extraBottomPadding by context.extraBottomPadding.collectAsState()
         val needsNumberRow by context.needsNumberRow.collectAsState()
         val keyboardLayout by context.keyboardLayout.collectAsState()
+        if (keyboardLayout.isSoundGrid) {
+                // 第 5 套音區九鍵與第 6 套音區十六鍵：大按鍵版面，實作在 SoundBoard.kt。
+                // 這裡提前返回，下面原版九鍵／九鍵反查的排版一行都不受影響。
+                SoundBoard(layout = keyboardLayout, keyHeight = keyHeight)
+                return
+        }
         val rowCount: Float = if (needsNumberRow) 5f else 4f
         val totalHeight: Dp = (keyHeight * rowCount) + PresetConstant.ToolBarHeight.dp
         val sidebarUnitHeight: Dp = keyHeight * 3f / 4f

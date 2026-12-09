@@ -241,11 +241,23 @@ private fun FoldCard(
 }
 
 /**
- * 更新说明正文：每条两行——标题（含冒号）+ 内容。
+ * 版本行：`1.0.3：…` / `v1.0.3: …`。
  *
- * 资源里用空行（\n\n）分隔条目、条目内用单个换行分隔标题与正文，
- * 这里按空行切条，再把首行渲染成加粗标题、其余行渲染成浅色正文。
- * 不用项目符号：条目一多，圆点反而把版面切碎。
+ * 版本行是「這一段在講哪個版本」的定位句，不是小標題，所以不加粗——
+ * 加粗會讓它看起來比後面的功能小標題還重，和 1.0.2 那一段的觀感對不上。
+ */
+private val VERSION_LINE: Regex = Regex("""^v?\d+\.\d+(\.\d+)?\s*[:：]""")
+
+/**
+ * 更新說明正文：每條兩行——標題（含冒號）+ 內容。
+ *
+ * 資源裡用空行（\n\n）分隔條目、條目內用單個換行分隔標題與正文，
+ * 這裡按空行切條，再把首行渲染成標題、其餘行渲染成淺色正文。
+ *
+ * 標題分兩種：
+ * - **版本行**（`1.0.3：新增兩套實驗性鍵盤方案`）用普通字重，版本號與摘要橫向排在同一行；
+ * - **功能小標題**（`設置頁：`）保留半粗，用來在長文裡分節。
+ * 不用項目符號：條目一多，圓點反而把版面切碎。
  */
 @Composable
 private fun BulletBody(text: String) {
@@ -255,12 +267,13 @@ private fun BulletBody(text: String) {
                         val lines: List<String> = item.split("\n")
                         val title: String = lines.firstOrNull().orEmpty()
                         val body: String = lines.drop(1).joinToString("\n").trim()
+                        val isVersionLine: Boolean = VERSION_LINE.containsMatchIn(title)
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                         text = title,
-                                        color = colorScheme.onBackground,
+                                        color = colorScheme.onBackground.copy(alpha = if (isVersionLine) 0.9f else 1f),
                                         fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = if (isVersionLine) FontWeight.Normal else FontWeight.SemiBold,
                                         lineHeight = 20.sp
                                 )
                                 if (body.isNotEmpty()) {

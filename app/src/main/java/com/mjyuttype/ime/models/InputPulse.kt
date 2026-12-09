@@ -17,12 +17,27 @@ sealed interface InputPulse {
          */
         data class Ambiguous(val sequences: List<List<KeypadCombo>>) : InputPulse
 
+        /**
+         * 音區九鍵（第 5 套）的一格。
+         *
+         * 與 [Combined] 的差別：一格代表一組**音素字串**（b / ng / gw / aa / oe / yu），
+         * 不是 T9 的固定字母鍵。所有音素一律保留在候選池，`biasX`/`biasY` 是這次點擊
+         * 相對鍵面中心的歸一化落點（-1..1），只做柔和排序加分、不做強制判定。
+         */
+        data class Grid(
+                val cellIndex: Int,
+                val tokens: List<String>,
+                val biasX: Float,
+                val biasY: Float
+        ) : InputPulse
+
         /** Whether this pulse identifies a reverse-lookup trigger (`r`, `v`, `x`, or `q`), regardless of keyboard case. Keypad combos always return `false`. */
         val isReverseLookupTrigger: Boolean
                 get() = when (this) {
                         is Basic -> event.key.isReverseLookupTrigger
                         is Combined -> false
                         is Ambiguous -> false
+                        is Grid -> false
                 }
 
         /** Whether this pulse is a basic apostrophe event. */
@@ -31,6 +46,7 @@ sealed interface InputPulse {
                         is Basic -> event.key.isApostrophe
                         is Combined -> false
                         is Ambiguous -> false
+                        is Grid -> false
                 }
 
         /** Display text of this pulse. Combos use their first letter. */
@@ -39,6 +55,7 @@ sealed interface InputPulse {
                         is Basic -> if (event.isCapitalized) event.key.text.uppercase() else event.key.text
                         is Combined -> combo.letters.first()
                         is Ambiguous -> sequences.firstOrNull()?.firstOrNull()?.letters?.first() ?: PresetString.EMPTY
+                        is Grid -> tokens.firstOrNull() ?: PresetString.EMPTY
                 }
 
         /** 该脉冲消耗的按键输入单位数，用于候选上屏后回退缓冲区。 */
@@ -47,6 +64,7 @@ sealed interface InputPulse {
                         is Basic -> 1
                         is Combined -> 1
                         is Ambiguous -> sequences.firstOrNull()?.size ?: 1
+                        is Grid -> 1
                 }
 }
 
@@ -64,6 +82,9 @@ val List<InputPulse>.keypadComboExpansions: List<List<KeypadCombo>>
                 val options: List<List<KeypadCombo>> = when (pulse) {
                         is InputPulse.Combined -> listOf(listOf(pulse.combo))
                         is InputPulse.Ambiguous -> pulse.sequences
+                        // 音區九鍵不是 T9 編碼，展開成 KeypadCombo 沒有意義；
+                        // 它走 SoundNineKey 自己的查詢鏈路。
+                        is InputPulse.Grid -> emptyList()
                         is InputPulse.Basic -> emptyList()
                 }
                 if (options.isEmpty()) emptyList() else prefixList.flatMap { prefix -> options.map { prefix + it } }

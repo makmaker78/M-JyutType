@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material3.Icon
@@ -41,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -126,8 +126,9 @@ fun LayoutPickerScreen(height: Dp) {
                         item {
                                 Grid(
                                         config = {
-                                                repeat(times = 4) {
-                                                        column(percentage = 0.25f)
+                                                // 五套方案：每行三格，第二行放剩下兩個。
+                                                repeat(times = 3) {
+                                                        column(percentage = 1f / 3f)
                                                 }
                                                 repeat(times = 2) {
                                                         row(size = GridTrackSize.Auto)
@@ -149,6 +150,8 @@ fun LayoutPickerScreen(height: Dp) {
                                         // isNineKey 現在同時涵蓋「九鍵」與「九鍵反查」，否則兩項會一起高亮。
                                         LayoutOptionButton(layout = KeyboardLayout.NineKey, isSelected = (keyboardLayout == KeyboardLayout.NineKey), isDarkMode = isDarkMode) { select(KeyboardLayout.NineKey) }
                                         LayoutOptionButton(layout = KeyboardLayout.NineKeyReverse, isSelected = keyboardLayout.isNineKeyReverse, isDarkMode = isDarkMode) { select(KeyboardLayout.NineKeyReverse) }
+                                        LayoutOptionButton(layout = KeyboardLayout.SoundNineKey, isSelected = keyboardLayout.isSoundNineKey, isDarkMode = isDarkMode) { select(KeyboardLayout.SoundNineKey) }
+                                        LayoutOptionButton(layout = KeyboardLayout.SoundSixteenKey, isSelected = keyboardLayout.isSoundSixteenKey, isDarkMode = isDarkMode) { select(KeyboardLayout.SoundSixteenKey) }
                                 }
                         }
                 }
@@ -159,7 +162,8 @@ fun LayoutPickerScreen(height: Dp) {
 private fun LayoutOptionButton(layout: KeyboardLayout, isSelected: Boolean, isDarkMode: Boolean, onClick: () -> Unit) {
         val accentColor = MaterialTheme.colorScheme.primary
         Column(
-                modifier = Modifier.width(64.dp),
+                // 填滿整格取代固定寬度：三欄排版下各按鈕才會置中對齊。
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -184,20 +188,48 @@ private fun LayoutOptionButton(layout: KeyboardLayout, isSelected: Boolean, isDa
                                 modifier = Modifier.size(if (isSelected) 41.dp else 28.dp),
                         )
                 }
-                Text(
-                        text = stringResource(
-                                id = when (layout) {
-                                        KeyboardLayout.Qwerty -> R.string.keyboard_layout_layout_qwerty
-                                        KeyboardLayout.TripleStroke -> R.string.keyboard_layout_layout_triple_stroke
-                                        KeyboardLayout.NineKey -> R.string.keyboard_layout_layout_nine_key
-                                        KeyboardLayout.NineKeyReverse -> R.string.keyboard_layout_layout_nine_key_reverse
-                                }
-                        ),
-                        color = if (isDarkMode) Color.White else Color.Black,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp),
-                        fontSize = 12.sp,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1
+                val label = stringResource(
+                        id = when (layout) {
+                                KeyboardLayout.Qwerty -> R.string.keyboard_layout_layout_qwerty
+                                KeyboardLayout.TripleStroke -> R.string.keyboard_layout_layout_triple_stroke
+                                KeyboardLayout.NineKey -> R.string.keyboard_layout_layout_nine_key
+                                KeyboardLayout.NineKeyReverse -> R.string.keyboard_layout_layout_nine_key_reverse
+                                KeyboardLayout.SoundNineKey -> R.string.keyboard_layout_layout_sound_nine_key
+                                KeyboardLayout.SoundSixteenKey -> R.string.keyboard_layout_layout_sound_sixteen_key
+                        }
                 )
+                // 名字一律 12sp 固定字號：以前用 TextAutoSize 自動縮，
+                // 名字長的「十五鍵音區（實驗性）」被縮到 9sp，右下角那格明顯比
+                // 其他格小一號。
+                //
+                // 括號部分（「（實驗性）」/「(Experimental)」）強制換到第二行並置中：
+                // 交給自動折行的話，「大九鍵音區（實驗性）」會被劈成
+                // 「大九鍵音區（實驗 / 性）」，括號被拆散、主名也被擠掉一半，非常難看。
+                val bracketStart = label.indexOfAny(charArrayOf('(', '（'))
+                val mainLabel = if (bracketStart > 0) label.substring(0, bracketStart).trim() else label
+                val qualifierLabel = if (bracketStart > 0) label.substring(bracketStart).trim() else ""
+                Text(
+                        text = mainLabel,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = if (isDarkMode) Color.White else Color.Black,
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        textAlign = TextAlign.Center,
+                        overflow = TextOverflow.Ellipsis,
+                        // 英文名較長（Large 9-Key Phonetic），容許折成兩行。
+                        maxLines = 2
+                )
+                if (qualifierLabel.isNotEmpty()) {
+                        Text(
+                                text = qualifierLabel,
+                                modifier = Modifier.fillMaxWidth(),
+                                color = if (isDarkMode) Color.White else Color.Black,
+                                fontSize = 12.sp,
+                                lineHeight = 15.sp,
+                                textAlign = TextAlign.Center,
+                                overflow = TextOverflow.Ellipsis,
+                                maxLines = 1
+                        )
+                }
         }
 }
