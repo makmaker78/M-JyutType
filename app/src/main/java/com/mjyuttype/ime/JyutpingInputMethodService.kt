@@ -151,6 +151,8 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 val shouldDisableBlur: Boolean = blurBlackList.contains(manufacturer) || blurBlackList.contains(brand)
                 canBlurWindow = if (shouldDisableBlur) false else (getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled ?: false)
                 PresetColor.attach(canBlur = canBlurWindow)
+                // 服务创建时就按当前 configuration 定好配色，键盘首帧直接取到正确颜色
+                syncThemeState()
                 if (canBlurWindow) {
                         window?.window?.let { win ->
                                 win.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
@@ -160,8 +162,36 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         }
                 }
         }
+        /**
+         * 同步深色模式与窗口颜色。
+         *
+         * 熄屏再唤醒时系统会重新分发 configuration（夜间模式可能在此期间改变），
+         * 但键盘是常驻服务，onCreate 只会走一次。如果只靠 onStartInput 更新，
+         * 键盘第一帧会用上一次的配色渲染，随后才跳到正确颜色，看起来就是「闪一下」。
+         * 把所有更新颜色的入口统一到这里，configuration 一变就立刻同步，
+         * 让键盘首帧就是正确配色。
+         */
+        private fun syncThemeState(config: Configuration = resources.configuration) {
+                val isNightMode: Boolean = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+                isDarkMode.value = isNightMode
+                window?.window?.let { win ->
+                        WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightNavigationBars = isNightMode.negative
+                        val bgColor: Color = if (isHighContrastPreferred.value) {
+                                if (isNightMode) AltPresetColor.darkBackground else AltPresetColor.lightBackground
+                        } else {
+                                if (isNightMode) PresetColor.darkBackground else PresetColor.lightBackground
+                        }
+                        val barColor: Color = if (canBlurWindow) bgColor else bgColor.copy(alpha = 1f)
+                        @Suppress("DEPRECATION")
+                        win.navigationBarColor = barColor.toArgb()
+                }
+        }
+
         override fun onConfigurationChanged(newConfig: Configuration) {
                 super.onConfigurationChanged(newConfig)
+
+                // 主题颜色随 configuration 立即同步，避免熄屏唤醒时先渲染旧配色再跳变
+                syncThemeState(newConfig)
 
                 // Update view state based on hardware keyboard availability
                 if (hasHardwareKeyboard()) {
@@ -188,6 +218,8 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 PresetColor.attach(canBlur = false)
                         }
                 }
+                // 每次真正创建键盘视图时再同步一次，覆盖「服务常驻期间夜间模式被改」的情况
+                syncThemeState()
                 return ComposeKeyboardView(this)
         }
         // 撤回栈：保存每一次 commitText 提交的文本长度，单位与 deleteSurroundingText 一致（UTF-16 码元）。
@@ -310,19 +342,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 inputHistory.clear()
                 inputClientMonitorJob?.cancel()
                 isPhysicalKeyboardActive.value = hasHardwareKeyboard()
-                val isNightMode: Boolean = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-                window?.window?.let { win ->
-                        WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightNavigationBars = isNightMode.negative
-                        val bgColor: Color = if (isHighContrastPreferred.value) {
-                                if (isNightMode) AltPresetColor.darkBackground else AltPresetColor.lightBackground
-                        } else {
-                                if (isNightMode) PresetColor.darkBackground else PresetColor.lightBackground
-                        }
-                        val barColor: Color = if (canBlurWindow) bgColor else bgColor.copy(alpha = 1f)
-                        @Suppress("DEPRECATION")
-                        win.navigationBarColor = barColor.toArgb()
-                }
-                isDarkMode.value = isNightMode
+                syncThemeState()
                 inputMethodMode.value = fetchedInputMethodMode()
                 keyboardForm.value = KeyboardForm.Primary
                 compositionType.value = CompositionType.Primary
@@ -1207,13 +1227,19 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          * 讀音欄於是停留在上一輪輸入的讀音上 —— 點進去看不到任何字，就是
          * 「左侧列出讀音、右侧此讀音暫無候選」的直接來源。
          *
+         * 讀音欄與右側候選共用同一份池：先用 [sanitizeCandidates] 整理出真正會顯示的候選，
+         * 再由這份候選反推讀音。這樣左欄列出的每個讀音，右側必定至少有候選字，
+         * 不會出現「側欄已有讀音、點開卻提示暫無候選」。
+         *
+         * 舊版允許傳入 syllableSource（完整池）讓讀音欄出現排在截斷之外的讀音，
+         * 但那些字根本不會顯示，反而製造空讀音條目，所以統一以顯示池為準。
+         *
          * @param display 要顯示的候選（可已截斷）
-         * @param syllableSource 讀音欄的計算池，預設與 display 相同；需要保留完整池時單獨傳入
          */
-        private fun publishCandidates(display: List<Candidate>, syllableSource: List<Candidate> = display) {
+        private fun publishCandidates(display: List<Candidate>) {
                 val clean: List<Candidate> = sanitizeCandidates(display)
                 candidates.value = clean
-                refreshCandidateSyllables(source = if (syllableSource === display) clean else syllableSource)
+                refreshCandidateSyllables(source = clean)
         }
 
         //region 候選讀音篩選（只作用於「更多」展開頁的顯示層）
@@ -1378,10 +1404,11 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 }
                         }
                         withContext(Dispatchers.Main) {
+                                // 舊查詢若已被新的輸入取消，不要再把過期候選寫回去：
+                                // 那會讓「明明打了新字母，候選卻回到上一輪」或突然空白。
+                                if (!isActive) return@withContext
                                 currentInputConnection.setComposingText(mark, 1)
-                                // 顯示上限仍是 120 條；讀音欄用未截斷的完整池計算，
-                                // 避免「明明有字，卻因為排在 120 名之後而不顯示讀音」。
-                                publishCandidates(visible.take(120), syllableSource = visible)
+                                publishCandidates(visible.take(120))
                                 updateInputSessionStates()
                         }
                 }
@@ -1442,6 +1469,8 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 }
                         }
                         withContext(Dispatchers.Main) {
+                                // 輸入已換成新字母時，舊查詢的結果不要覆蓋當前候選
+                                if (!isActive) return@withContext
                                 // 聲調快捷：長按綁定聲調後，把聲調數字顯示在預編輯文字裡，
                                 // 與原版 QWERTY 直接按數字鍵的顯示一致（dim → dim4）。
                                 // 候選註釋本來就是 Full 讀音（如 dim4），所以候選欄與輸入框
@@ -1778,17 +1807,25 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 // 聲調排序在這一層統一施加：原始結果存在 nineKeyCachedCandidates，
                 // 對外顯示的候選則是「聲調排序後 + 側欄篩選後」的結果。
                 val toneOrdered: List<Candidate> = applyToneOrder(nineKeyCachedCandidates)
-                val selected: List<String> = selectedSidebarEntries.map { it.text }
-                // 側欄讀音**永遠**以未篩選的完整候選計算。
-                // 舊版篩選後會把 sidebarEntries 換成「只剩選中那一項」，其他讀音從此點不到，
-                // 用戶只能先上屏、或再點同一個音「回彈」，看起來就像卡死在該篩選裡。
+                // 側欄讀音**永遠**以完整候選計算，不因篩選而縮成只剩一項，
+                // 這樣點過的讀音仍在原位、隨時能切換到下一個。
                 // 讀音一律用 firstWithoutTone 取（與展開頁篩選欄同一套規則），
-                // 空候選直接跳過：沒有字可出的讀音不該出現在欄裡。
+                // 空候選直接跳過：詞庫裡沒有字可出的讀音不該出現在欄裡。
                 val syllables: List<String> = toneOrdered.mapNotNull { item ->
                         if (item.isNotCantonese || item.text.isBlank()) null else JyutpingSyllableTool.firstWithoutTone(item.lexicon.romanization).ifEmpty { null }
                 }.distinct()
-                val display: List<Candidate> = if (shouldRefresh || selected.isEmpty()) {
-                        selectedSidebarEntries = emptyList()
+                // shouldRefresh 表示輸入序列剛變過、需要換一批候選。
+                // 舊版在這裡無條件清空選中讀音：用戶點了側欄讀音後，
+                // 若正好趕上一次落後完成的後台查詢，選擇會被它清掉，看起來像「點了沒反應」。
+                // 現在只丟掉「新候選裡已不存在」的讀音，仍然有效的選擇原樣保留。
+                if (shouldRefresh && selectedSidebarEntries.isNotEmpty()) {
+                        val stillValid: List<SidebarEntry> = selectedSidebarEntries.filter { it.text in syllables }
+                        if (stillValid.size != selectedSidebarEntries.size) {
+                                selectedSidebarEntries = stillValid
+                        }
+                }
+                val selected: List<String> = selectedSidebarEntries.map { it.text }
+                val display: List<Candidate> = if (selected.isEmpty()) {
                         toneOrdered
                 } else {
                         val selectedCount: Int = selected.size
@@ -1801,11 +1838,14 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         // 這裡用首音節的完整拼碼精確補回，保證「選了 wan 就一定能看到云」。
                         supplementSingleCharacterCandidates(source = filtered, firstSyllable = selected.firstOrNull())
                 }
-                // 側欄不做高亮：選中哪個讀音，看候選欄只剩那批字就知道了。
-                sidebarEntries.value = syllables.map { SidebarEntry(text = it) }
-                // 展開頁的讀音篩選欄與九鍵側欄同源：都以「未篩選的完整候選」計算，
-                // 所以欄裡出現的每個讀音，右側一定能篩出候選。
-                publishCandidates(display, syllableSource = toneOrdered)
+                // 側欄條目帶上選中態：點過的讀音留在原位高亮，不開新的、不排序，
+                // 讓「選中 / 取消」在同一個位置就有明確的視覺回饋。
+                sidebarEntries.value = syllables.map { SidebarEntry(text = it, isSelected = it in selected) }
+                // 讀音欄與右側候選同源：都由 display 反推。
+                // 舊版傳入未篩選的 toneOrdered，讓左欄列著「完整池」的讀音、
+                // 右欄卻顯示「篩選後」的候選 —— 點一個右側沒字的讀音就出現
+                //「此讀音暫無候選」。統一成同一份池後，左欄每個讀音點開必有字。
+                publishCandidates(display)
         }
         private fun clearSidebarEntries() {
                 sidebarEntries.value = emptyList()

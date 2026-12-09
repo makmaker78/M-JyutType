@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mjyuttype.ime.JyutpingInputMethodService
 import com.mjyuttype.ime.feedback.SoundEffect
+import com.mjyuttype.ime.presets.PresetColor
 import com.mjyuttype.ime.presets.PresetConstant
 import com.mjyuttype.ime.utilities.ToolBox
 
@@ -59,6 +60,20 @@ fun SidebarPanel(unitHeight: Dp, modifier: Modifier) {
                 state.animateScrollToItem(index = 0, scrollOffset = 0)
         }
         val entries = if (keyboardForm.isDedicatedNumbers) SidebarEntry.symbols else if (isBuffering) sidebarEntries else SidebarEntry.punctuation
+        // 選中態用讀音文本比對，不用下標：候選重算時下標會變，
+        // 用下標會讓高亮跳到別的讀音上；文本是穩定 key。
+        val selectedTexts: Set<String> = entries.filter { it.isSelected }.map { it.text }.toSet()
+        // 選中條目用醒目底色 + 反色文字，和候選展開頁的篩選欄一致，點下去一眼看得出選中了哪個。
+        val selectedBackground: Color = if (isHighContrastPreferred) {
+                if (isDarkMode) Color.White else Color.Black
+        } else {
+                PresetColor.blue
+        }
+        val selectedForeground: Color = if (isHighContrastPreferred) {
+                if (isDarkMode) Color.Black else Color.White
+        } else {
+                Color.White
+        }
         LazyColumn(
                 modifier = modifier
                         .padding(3.dp)
@@ -81,9 +96,11 @@ fun SidebarPanel(unitHeight: Dp, modifier: Modifier) {
                         // 候選一變整列就重建，配合舊的原地排序會讓點擊落空、要點兩次。
                         key = { _, entry -> entry.text }
                 ) { index, entry ->
+                        val isSelected: Boolean = !entry.isSymbol && entry.text in selectedTexts
+                        val isPressed: Boolean = isPressing && pressingIndex == index
                         Box(
                                 modifier = Modifier
-                                        .pointerInput(Unit) {
+                                        .pointerInput(entry.text) {
                                                 detectTapGestures(
                                                         onPress = {
                                                                 isPressing = true
@@ -104,16 +121,23 @@ fun SidebarPanel(unitHeight: Dp, modifier: Modifier) {
                                                         }
                                                 )
                                         }
-                                        // 不做選中高亮：候選欄本身已經只剩該讀音的字，
-                                        // 再給側欄染色只會多一層視覺噪音。
-                                        // 條目一律等高，按下不位移，避免抬手落點錯位。
+                                        // 選中 / 按下都給明確底色，讓點擊有即時回饋；
+                                        // 條目一律等高、按下不位移，避免抬手落點錯位。
+                                        .background(
+                                                color = when {
+                                                        isSelected -> selectedBackground
+                                                        isPressed -> if (isDarkMode) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.12f)
+                                                        else -> Color.Transparent
+                                                },
+                                                shape = RoundedCornerShape(6.dp)
+                                        )
                                         .height(unitHeight)
                                         .fillMaxWidth(),
                                 contentAlignment = Alignment.Center
                         ) {
                                 Text(
                                         text = if (entry.isSymbol) centerFormed(entry.text) else entry.text,
-                                        color = if (isDarkMode) Color.White else Color.Black,
+                                        color = if (isSelected) selectedForeground else (if (isDarkMode) Color.White else Color.Black),
                                         autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = if (entry.isSymbol) 20.sp else 16.sp),
                                         fontSize = if (entry.isSymbol) 20.sp else 16.sp,
                                         overflow = TextOverflow.Ellipsis,
