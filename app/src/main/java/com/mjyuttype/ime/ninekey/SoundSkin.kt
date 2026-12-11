@@ -560,13 +560,17 @@ fun SoundSidebarPanel(unitHeight: Dp, modifier: Modifier) {
         var pressingIndex by remember { mutableIntStateOf(-1) }
         var pressingState by remember { mutableIntStateOf(0) }
         val state = rememberLazyListState()
-        LaunchedEffect(pressingState) {
-                state.animateScrollToItem(index = 0, scrollOffset = 0)
-        }
         val entries = when {
                 keyboardForm.isDedicatedNumbers -> SidebarEntry.symbols
                 isBuffering -> sidebarEntries
                 else -> SidebarEntry.punctuation
+        }
+        // 與 SidebarPanel 同一套回頂規則：內容一換就即時回到第 1 項。
+        // 只監聽 pressingState 時，異步寫入的新一批讀音會沿用上一批的滾動位置，
+        // 頭一兩個讀音被滾出畫面，要手動往上滑才看得到。
+        val contentKey = entries.joinToString(separator = "|") { it.text }
+        LaunchedEffect(contentKey, pressingState) {
+                if (entries.isNotEmpty()) state.scrollToItem(index = 0)
         }
         // 用讀音文本判定選中（下標會隨候選重算而漂移，見原版註解）。
         val selectedTexts: Set<String> = entries.filter { it.isSelected }.map { it.text }.toSet()

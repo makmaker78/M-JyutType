@@ -56,10 +56,16 @@ fun SidebarPanel(unitHeight: Dp, modifier: Modifier) {
         var pressingIndex by remember { mutableIntStateOf(-1) }
         var pressingState by remember { mutableIntStateOf(0) }
         val state = rememberLazyListState()
-        LaunchedEffect(pressingState) {
-                state.animateScrollToItem(index = 0, scrollOffset = 0)
-        }
         val entries = if (keyboardForm.isDedicatedNumbers) SidebarEntry.symbols else if (isBuffering) sidebarEntries else SidebarEntry.punctuation
+        // 候選是異步算完才寫進 sidebarEntries 的，pressingState 只在點擊時才變，
+        // 鍵盤視圖復用又會保留上一批的 scrollOffset —— 結果新一批讀音直接從第 3、4 項
+        // 開始顯示，頭一兩個要往上滑才看得到。內容（讀音文本）一變就即時回頂；
+        // 用 scrollToItem 不用動畫，避免動畫途中看到中間項。選中態不進 key，
+        // 免得點一下就跳回頂端。
+        val contentKey = entries.joinToString(separator = "|") { it.text }
+        LaunchedEffect(contentKey, pressingState) {
+                if (entries.isNotEmpty()) state.scrollToItem(index = 0)
+        }
         // 選中態用讀音文本比對，不用下標：候選重算時下標會變，
         // 用下標會讓高亮跳到別的讀音上；文本是穩定 key。
         val selectedTexts: Set<String> = entries.filter { it.isSelected }.map { it.text }.toSet()

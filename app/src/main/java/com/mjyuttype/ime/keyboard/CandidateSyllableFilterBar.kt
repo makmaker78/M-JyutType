@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -65,6 +66,12 @@ fun CandidateSyllableFilterBar(
         val syllables by context.candidateSyllables.collectAsState()
         val selected by context.syllableFilter.collectAsState()
         val state = rememberLazyListState()
+        // 讀音列表一換就即時回到頂端（「全部」+ 頭幾個讀音）。
+        // 異步寫入新一批讀音時若沿用上一批的 scrollOffset，開頭的讀音会被滾出畫面。
+        val contentKey = syllables.joinToString(separator = "|")
+        LaunchedEffect(contentKey) {
+                if (syllables.isNotEmpty()) state.scrollToItem(index = 0)
+        }
 
         val normalText: Color = if (isDarkMode) Color.White else Color.Black
         val borderColor: Color = if (isHighContrastPreferred) {
