@@ -26,7 +26,18 @@ object Converter {
                                 chained.add(entry)
                         }
                 }
-                chained.addAll(index = 0, elements = idealMemory.take(3) + defined + texts + idealMemory)
+                // 以前选过的字最多提前三筆。舊版把 idealMemory 全部塞到列表頭部，
+                // 用久了就變成「過去選過的字永遠霸佔前幾格」，詞庫本來靠前的常用字
+                // 被擠到要滑動才看得到（例如 joeng/loeng 同碼時「梁」）。
+                // 其餘歷史詞若詞庫結果已包含就不重複插入，缺失的補在前三筆之後。
+                val leadingMemory = idealMemory.take(3)
+                chained.addAll(index = 0, elements = defined + texts + leadingMemory)
+                val insertAt = (defined.size + texts.size + leadingMemory.size).coerceAtMost(chained.size)
+                for (entry in idealMemory.drop(3)) {
+                        if (chained.none { it.text == entry.text && it.romanization == entry.romanization }) {
+                                chained.add(index = insertAt, element = entry)
+                        }
+                }
                 for (symbol in symbols.reversed()) {
                         val index = chained.indexOfFirst { it.isCantonese && it.text == symbol.attached && it.romanization == symbol.romanization }
                         if (index >= 0) {

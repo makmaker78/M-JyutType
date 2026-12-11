@@ -187,9 +187,23 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          * 让键盘首帧就是正确配色。
          */
         private fun syncThemeState(config: Configuration = resources.configuration) {
+                // 系統模糊開關在切 App / 熄屏喚醒後可能改變；不同步會讓鍵盤背景忽深忽淺。
+                val manufacturer = Build.MANUFACTURER.lowercase()
+                val brand = Build.BRAND.lowercase()
+                val shouldDisableBlur: Boolean = blurBlackList.contains(manufacturer) || blurBlackList.contains(brand)
+                val canNowBlur: Boolean = if (shouldDisableBlur) false else (getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled ?: false)
+                if (canNowBlur != canBlurWindow) {
+                        canBlurWindow = canNowBlur
+                        PresetColor.attach(canBlur = canBlurWindow)
+                }
                 val isNightMode: Boolean = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
                 isDarkMode.value = isNightMode
                 window?.window?.let { win ->
+                        if (canBlurWindow) {
+                                win.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+                                val density = resources.displayMetrics.density
+                                win.setBackgroundBlurRadius((50 * density).roundToInt())
+                        }
                         WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightNavigationBars = isNightMode.negative
                         val bgColor: Color = if (isHighContrastPreferred.value) {
                                 if (isNightMode) AltPresetColor.darkBackground else AltPresetColor.lightBackground
@@ -200,6 +214,15 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         @Suppress("DEPRECATION")
                         win.navigationBarColor = barColor.toArgb()
                 }
+        }
+
+        /**
+         * 視圖復用時不論 [onCreateInputView] 還是 [onConfigurationChanged] 都未必再走，
+         * 所以每次開始輸入都再同步一次配色。這是切換 App、熄屏喚醒後顏色不跳的關鍵。
+         */
+        override fun onStartInputView(attribute: EditorInfo?, restarting: Boolean) {
+                super.onStartInputView(attribute, restarting)
+                syncThemeState()
         }
 
         override fun onConfigurationChanged(newConfig: Configuration) {
@@ -1530,6 +1553,31 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 }
         }
         /**
+         * 常用單字優先：九鍵同碼時 joeng / loeng 這類讀音會混進同一個候選池，
+         * 詞庫本身按 rowid 排（number 越小越常用），但過去選過的字被提到最前後，
+         * 常用字就被擠到要滑動才看得到。這裡只調順序、不增刪任何候選：
+         * 前三筆（最近用過的字）保持原位，其後把詞庫前 5000 的單字按 rowid 穩定排序，
+         * 多字詞與符號留在後面，交由後面的長匹配重排決定是否需要提前。
+         */
+        private fun prioritizeFrequentSingles(candidates: List<Candidate>): List<Candidate> {
+                if (candidates.size <= 4) return candidates
+                val head: List<Candidate> = candidates.take(3)
+                val frequent: MutableList<Candidate> = ArrayList()
+                val rest: MutableList<Candidate> = ArrayList()
+                for (item in candidates.drop(3)) {
+                        val lexicon = item.lexicon
+                        val isFrequentSingle: Boolean = item.isCantonese &&
+                                !lexicon.isInputMemory &&
+                                lexicon.number in 1..5000 &&
+                                item.text.codePointCount(0, item.text.length) == 1
+                        if (isFrequentSingle) frequent.add(item) else rest.add(item)
+                }
+                if (frequent.size < 2) return candidates
+                frequent.sortBy { it.lexicon.number }
+                return head + frequent + rest
+        }
+
+        /**
          * 長匹配優先：把「從輸入末尾往前、跟輸入完全吻合」的候選提到最前面。
          *
          * 為什麼要這一層：使用者打 `ding zok uk dim gwo luk ze` 時心裡想的是
@@ -1619,7 +1667,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         // 先去掉空條目與重複項（同一字同一讀音只留一次），
                         // 再按「長匹配優先」重排，最後才截斷——
                         // 順序不能反：先截斷會把剛好排在後面的長詞直接丟掉。
-                        val rawCandidates = sanitizeCandidates(collected)
+                        val rawCandidates = prioritizeFrequentSingles(sanitizeCandidates(collected))
                         val prioritized = prioritizeLongMatch(rawCandidates, expansions.firstOrNull().orEmpty())
                         val suggestions = prioritized.take(240)
                         // 聲調快捷輸入：長按則只保留該聲調的候選（硬篩選）。
