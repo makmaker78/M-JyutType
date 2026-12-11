@@ -152,6 +152,7 @@ fun LayoutPickerScreen(height: Dp) {
                                         LayoutOptionButton(layout = KeyboardLayout.NineKeyReverse, isSelected = keyboardLayout.isNineKeyReverse, isDarkMode = isDarkMode) { select(KeyboardLayout.NineKeyReverse) }
                                         LayoutOptionButton(layout = KeyboardLayout.SoundNineKey, isSelected = keyboardLayout.isSoundNineKey, isDarkMode = isDarkMode) { select(KeyboardLayout.SoundNineKey) }
                                         LayoutOptionButton(layout = KeyboardLayout.SoundSixteenKey, isSelected = keyboardLayout.isSoundSixteenKey, isDarkMode = isDarkMode) { select(KeyboardLayout.SoundSixteenKey) }
+                                        LayoutOptionButton(layout = KeyboardLayout.SoundTwelveKey, isSelected = keyboardLayout.isSoundTwelveKey, isDarkMode = isDarkMode) { select(KeyboardLayout.SoundTwelveKey) }
                                 }
                         }
                 }
@@ -196,6 +197,7 @@ private fun LayoutOptionButton(layout: KeyboardLayout, isSelected: Boolean, isDa
                                 KeyboardLayout.NineKeyReverse -> R.string.keyboard_layout_layout_nine_key_reverse
                                 KeyboardLayout.SoundNineKey -> R.string.keyboard_layout_layout_sound_nine_key
                                 KeyboardLayout.SoundSixteenKey -> R.string.keyboard_layout_layout_sound_sixteen_key
+                                KeyboardLayout.SoundTwelveKey -> R.string.keyboard_layout_layout_sound_twelve_key
                         }
                 )
                 // 名字一律 12sp 固定字號：以前用 TextAutoSize 自動縮，

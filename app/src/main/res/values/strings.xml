@@ -126,6 +126,7 @@
     <string name="keyboard_layout_layout_nine_key_reverse">9-Key Lookup</string>
     <string name="keyboard_layout_layout_sound_nine_key">Large 9-Key Phonetic (Experimental)</string>
     <string name="keyboard_layout_layout_sound_sixteen_key">15-Key Phonetic (Experimental)</string>
+    <string name="keyboard_layout_layout_sound_twelve_key">12-Key Phonetic (Experimental)</string>
     <string name="settings_section_sound_nine_key">Large 9-Key Phonetic (Experimental)</string>
     <string name="keyboard_settings_strict_tone_check_title">Strict Tone Check (Learning)</string>
     <string name="keyboard_settings_strict_tone_check_subtitle">Off by default: a chosen tone only moves matching words to the front, other tones stay selectable. Turn on to hide words with a different tone.</string>

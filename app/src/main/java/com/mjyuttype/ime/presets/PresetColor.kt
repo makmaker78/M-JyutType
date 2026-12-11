@@ -4,9 +4,16 @@ import androidx.compose.ui.graphics.Color
 
 object PresetColor {
 
+        /**
+         * 只在服務啟動時呼叫一次。相同值直接跳過，避免重複指派讓背景色在
+         * 半透明 / 不透明之間被反覆切換。
+         */
         fun attach(canBlur: Boolean) {
-                lightBackground = if (canBlur) semiLight else fullLight
-                darkBackground  = if (canBlur) semiDark  else fullDark
+                val nextLight = if (canBlur) semiLight else fullLight
+                val nextDark  = if (canBlur) semiDark  else fullDark
+                if (lightBackground == nextLight && darkBackground == nextDark) return
+                lightBackground = nextLight
+                darkBackground  = nextDark
         }
 
         private val semiLight = Color(0xBBD0D4D8)

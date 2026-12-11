@@ -94,6 +94,7 @@ import com.mjyuttype.ime.models.SoundGrid
 import com.mjyuttype.ime.models.SoundNineKey
 import com.mjyuttype.ime.models.SoundSixteenKey
 import com.mjyuttype.ime.models.SoundSuggestion
+import com.mjyuttype.ime.models.SoundTwelveKey
 import com.mjyuttype.ime.models.GridTap
 import com.mjyuttype.ime.models.Structure
 import com.mjyuttype.ime.models.VirtualInputKey
@@ -144,6 +145,13 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
 
         private var canBlurWindow: Boolean = false
         private val blurBlackList: Set<String> by lazy { setOf("zte", "nubia", "redmagic", "red magic") }
+        // 上一次真正寫進窗口的色值。同色不重寫：反覆寫 navigationBarColor
+        // 會讓系統在切 App / 熄屏喚醒時重新繪製，看起來就是「變一下」。
+        private var lastAppliedNavBarColor: Int? = null
+        // isCrossWindowBlurEnabled 在窗口短暫不可見（切 App、熄屏）時會回報 false，
+        // 開機後一旦定下來就不再重測。之前每次 onStartInputView/onConfigurationChanged
+        // 都重測並 attach()，正是背景色忽深忽淺的來源。
+        private var blurCapabilityResolved = false
         override fun onCreate() {
                 super.onCreate()
                 savedStateRegistryController.performRestore(null)
@@ -161,10 +169,8 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         // 避免使用者第一次打長詞時才建索引而卡住輸入。
                         LongPhraseIndex.preload()
                 }
-                val manufacturer = Build.MANUFACTURER.lowercase()
-                val brand = Build.BRAND.lowercase()
-                val shouldDisableBlur: Boolean = blurBlackList.contains(manufacturer) || blurBlackList.contains(brand)
-                canBlurWindow = if (shouldDisableBlur) false else (getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled ?: false)
+                // 模糊能力只在服務啟動時判定一次，之後不再重測（見 resolveBlurCapability）。
+                resolveBlurCapability()
                 PresetColor.attach(canBlur = canBlurWindow)
                 // 服务创建时就按当前 configuration 定好配色，键盘首帧直接取到正确颜色
                 syncThemeState()
@@ -186,24 +192,28 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          * 把所有更新颜色的入口统一到这里，configuration 一变就立刻同步，
          * 让键盘首帧就是正确配色。
          */
-        private fun syncThemeState(config: Configuration = resources.configuration) {
-                // 系統模糊開關在切 App / 熄屏喚醒後可能改變；不同步會讓鍵盤背景忽深忽淺。
+        /**
+         * 模糊能力只解析一次。紅黑名單機型一律不開；其餘機型在服務啟動時讀一次系統開關。
+         * 之後即便 isCrossWindowBlurEnabled 因窗口不可見而回報 false，也不再改 canBlurWindow，
+         * 避免 PresetColor 的背景在半透明 (0xBB) 與不透明 (0xFF) 之間來回切。
+         */
+        private fun resolveBlurCapability() {
+                if (blurCapabilityResolved) return
+                blurCapabilityResolved = true
                 val manufacturer = Build.MANUFACTURER.lowercase()
                 val brand = Build.BRAND.lowercase()
                 val shouldDisableBlur: Boolean = blurBlackList.contains(manufacturer) || blurBlackList.contains(brand)
-                val canNowBlur: Boolean = if (shouldDisableBlur) false else (getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled ?: false)
-                if (canNowBlur != canBlurWindow) {
-                        canBlurWindow = canNowBlur
-                        PresetColor.attach(canBlur = canBlurWindow)
-                }
+                canBlurWindow = if (shouldDisableBlur) false else (getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled ?: false)
+        }
+
+        private fun syncThemeState() {
+                // 深色模式統一從 resources.configuration 讀，不再接收 newConfig：
+                // 回調瞬間 newConfig 與 resources.configuration 可能不同步，
+                // 兩個入口各用各的會讓 isDarkMode 在深度模式切換時抖一下。
+                val config = resources.configuration
                 val isNightMode: Boolean = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
                 isDarkMode.value = isNightMode
                 window?.window?.let { win ->
-                        if (canBlurWindow) {
-                                win.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
-                                val density = resources.displayMetrics.density
-                                win.setBackgroundBlurRadius((50 * density).roundToInt())
-                        }
                         WindowCompat.getInsetsController(win, win.decorView).isAppearanceLightNavigationBars = isNightMode.negative
                         val bgColor: Color = if (isHighContrastPreferred.value) {
                                 if (isNightMode) AltPresetColor.darkBackground else AltPresetColor.lightBackground
@@ -211,8 +221,13 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 if (isNightMode) PresetColor.darkBackground else PresetColor.lightBackground
                         }
                         val barColor: Color = if (canBlurWindow) bgColor else bgColor.copy(alpha = 1f)
-                        @Suppress("DEPRECATION")
-                        win.navigationBarColor = barColor.toArgb()
+                        val argb: Int = barColor.toArgb()
+                        // 同色不重寫：反覆指派 navigationBarColor 會讓系統連慣性重繪一次。
+                        if (lastAppliedNavBarColor != argb) {
+                                @Suppress("DEPRECATION")
+                                win.navigationBarColor = argb
+                                lastAppliedNavBarColor = argb
+                        }
                 }
         }
 
@@ -229,7 +244,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 super.onConfigurationChanged(newConfig)
 
                 // 主题颜色随 configuration 立即同步，避免熄屏唤醒时先渲染旧配色再跳变
-                syncThemeState(newConfig)
+                syncThemeState()
 
                 // Update view state based on hardware keyboard availability
                 if (hasHardwareKeyboard()) {
@@ -249,14 +264,16 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         decorView.setViewTreeViewModelStoreOwner(this)
                         decorView.setViewTreeSavedStateRegistryOwner(this)
                 }
+                // 視窗模糊半徑只在创建视图时设一次，不再随每次输入回调重设。
                 if (canBlurWindow) {
-                        val canNowBlur: Boolean = getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled ?: false
-                        if (canNowBlur.negative) {
-                                canBlurWindow = false
-                                PresetColor.attach(canBlur = false)
+                        window?.window?.let { win ->
+                                win.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+                                val density = resources.displayMetrics.density
+                                win.setBackgroundBlurRadius((50 * density).roundToInt())
                         }
                 }
-                // 每次真正创建键盘视图时再同步一次，覆盖「服务常驻期间夜间模式被改」的情况
+                // 每次真正创建键盘视图时再同步一次，覆盖「服务常驻期间夜间模式被改」的情况。
+                // 這裡不再重測模糊開關、不再 attach()，配色只由 onCreate 決定的那一次為準。
                 syncThemeState()
                 return ComposeKeyboardView(this)
         }
@@ -2156,6 +2173,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         private fun soundGrid(): SoundGrid? = when {
                 keyboardLayout.value.isSoundNineKey -> SoundNineKey.grid
                 keyboardLayout.value.isSoundSixteenKey -> SoundSixteenKey.grid
+                keyboardLayout.value.isSoundTwelveKey -> SoundTwelveKey.grid
                 else -> null
         }
 
@@ -2348,6 +2366,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         val grid: SoundGrid? = soundGrid()
                         if (grid == null) return@launch
                         val hasTone: Boolean = keyboardLayout.value.isSoundNineKey
+                        // 十二鍵與十五鍵都沒有聲調交互（isToneFreeSoundGrid）。
                         val result: SoundSuggestion = grid.suggest(
                                 taps = taps,
                                 toneBindings = if (hasTone) gridToneBindings.value else emptyMap(),
@@ -2425,7 +2444,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 }
                         }
                         KeyboardLayout.NineKey, KeyboardLayout.NineKeyReverse -> pulses = pulses.dropInputUnits(item.lexicon.inputCount)
-                        KeyboardLayout.SoundNineKey, KeyboardLayout.SoundSixteenKey -> pulses = pulses.dropInputUnits(item.lexicon.inputCount)
+                        KeyboardLayout.SoundNineKey, KeyboardLayout.SoundSixteenKey, KeyboardLayout.SoundTwelveKey -> pulses = pulses.dropInputUnits(item.lexicon.inputCount)
 
                 }
                 // 選詞後聲調綁定即失效：聲調只作用於「當前這個字」，
@@ -2540,7 +2559,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                         inputLengthSequence = inputLengthSequence.dropLast(1)
                                         pulses = pulses.dropLast(lastInputLength)
                                 }
-                                KeyboardLayout.NineKey, KeyboardLayout.NineKeyReverse, KeyboardLayout.SoundNineKey, KeyboardLayout.SoundSixteenKey -> {
+                                KeyboardLayout.NineKey, KeyboardLayout.NineKeyReverse, KeyboardLayout.SoundNineKey, KeyboardLayout.SoundSixteenKey, KeyboardLayout.SoundTwelveKey -> {
                                         pulses = pulses.dropLast(1)
                                 }
                         }

@@ -126,6 +126,7 @@
     <string name="keyboard_layout_layout_nine_key_reverse">九键反查</string>
     <string name="keyboard_layout_layout_sound_nine_key">大九键音区（实验性）</string>
     <string name="keyboard_layout_layout_sound_sixteen_key">十五键音区（实验性）</string>
+    <string name="keyboard_layout_layout_sound_twelve_key">十二键音区（实验性）</string>
     <string name="settings_section_sound_nine_key">大九键音区（实验性）</string>
     <string name="keyboard_settings_strict_tone_check_title">严格声调校验（学习专用）</string>
     <string name="keyboard_settings_strict_tone_check_subtitle">默认关闭：指定声调只把该声调的字排到前面，其余声调的字仍可选。开启后才会隐藏声调不符的字。</string>

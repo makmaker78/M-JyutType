@@ -40,6 +40,7 @@ import com.mjyuttype.ime.models.KeyboardForm
 import com.mjyuttype.ime.models.KeyboardLayout
 import com.mjyuttype.ime.models.SoundNineKey
 import com.mjyuttype.ime.models.SoundSixteenKey
+import com.mjyuttype.ime.models.SoundTwelveKey
 import com.mjyuttype.ime.presets.PresetConstant
 
 /**
@@ -91,8 +92,19 @@ fun SoundBoard(layout: KeyboardLayout, keyHeight: Dp) {
         val extraBottomPadding by context.extraBottomPadding.collectAsState()
         val needsNumberRow by context.needsNumberRow.collectAsState()
         val isSixteen: Boolean = layout.isSoundSixteenKey
-        val columns: Int = if (isSixteen) 4 else 3
-        val gridRows: Int = if (isSixteen) 4 else 3
+        val isTwelve: Boolean = layout.isSoundTwelveKey
+        // 十二鍵 4 列 3 行；十五鍵 4 列 4 行；九鍵 3 列 3 行。
+        val columns: Int = when {
+                isTwelve -> SoundTwelveKey.columns
+                isSixteen -> 4
+                else -> 3
+        }
+        val gridRows: Int = when {
+                isTwelve -> SoundTwelveKey.rows
+                isSixteen -> 4
+                else -> 3
+        }
+        val isToneFree: Boolean = isSixteen || isTwelve
         val colors = soundColors(isDarkMode, isHighContrastPreferred)
 
         // 大按鍵：格行加高、空格列略收，總高隨之增加（不會擠掉候選欄）。
@@ -100,12 +112,16 @@ fun SoundBoard(layout: KeyboardLayout, keyHeight: Dp) {
         // 寬度不變，所以按鍵仍然好按，只是整體「打平」了。
         // 空格列維持最初方案的 0.70，不再往下收：空格是全鍵盤最常按的鍵之一，
         // 收得比格行還扁會顯得「塌下去」，四行打平之後底部那條反而要挺回來。
+        // 十二鍵 3 行，與九鍵同高（1.18）；十五鍵 4 行要壓扁（0.88）才不撐高鍵盤。
         val gridRowHeight: Dp = keyHeight * if (isSixteen) 0.88f else 1.18f
         val actionRowHeight: Dp = keyHeight * if (isSixteen) 0.70f else 0.76f
-        // 同一個版面只用一種字級：九鍵格子大、字可以大；十五鍵格子扁、字收一檔。
-        // 兩檔都比上一版再收 2sp——格子要「一格兩列、上下對齊」，字撐滿就貼邊了，
-        // 字小一點、留白多一點，一列一列看過去才像表格。
-        val tokenSize: TextUnit = if (isSixteen) 16.sp else 18.sp
+        // 十二鍵 4 列比九鍵窄，格內 3 個音素又要單行排開（w gw kw / m n ng / p t k），
+        // 字收一檔避免貼邊；字級由 SoundGridKey 的 autoSize 再按實際寬度微調。
+        val tokenSize: TextUnit = when {
+                isTwelve -> 15.sp
+                isSixteen -> 16.sp
+                else -> 18.sp
+        }
         val boardHeight: Dp = gridRowHeight * gridRows + actionRowHeight
         val totalHeight: Dp = boardHeight + PresetConstant.ToolBarHeight.dp +
                 (if (needsNumberRow) keyHeight else 0.dp)
@@ -162,30 +178,34 @@ fun SoundBoard(layout: KeyboardLayout, keyHeight: Dp) {
                                                 // 十六鍵第 4 行只有 3 格（符號鍵已拿掉），三格平均鋪滿整行：
                                                 // 這三格都是 3 個音素，寬一點才排得開三角形，
                                                 // 也順手解決了「kw 擠成一團」。
-                                                val cellsInRow: Int =
-                                                        if (isSixteen) SoundSixteenKey.rowCells[rowIndex] else columns
+                                                val cellsInRow: Int = when {
+                                                        isTwelve -> columns
+                                                        isSixteen -> SoundSixteenKey.rowCells[rowIndex]
+                                                        else -> columns
+                                                }
                                                 for (columnIndex in 0 until cellsInRow) {
                                                         val cellIndex: Int = rowIndex * columns + columnIndex
                                                         val tokens: List<String> = when {
+                                                                isTwelve -> SoundTwelveKey.cells[cellIndex]
                                                                 isSixteen -> SoundSixteenKey.cells[cellIndex]
                                                                 else -> SoundNineKey.cells[cellIndex]
                                                         }
                                                         if (tokens.isEmpty()) {
-                                                                // 預設 15 格沒有空格；這裡留給日後自訂佈局清空的格子，
+                                                                // 預設格位都沒有空格；這裡留給日後自訂佈局清空的格子，
                                                                 // 清空後仍是一塊能用的鍵（切符號頁），而不是死鍵。
                                                                 SoundSymbolKey(modifier = Modifier.weight(1f))
                                                         } else {
                                                                 SoundGridKey(
                                                                         tokens = tokens,
                                                                         cellIndex = cellIndex,
-                                                                        zone = zoneOf(isSixteen, cellIndex),
+                                                                        zone = zoneOf(isSixteen, isTwelve, cellIndex),
                                                                         modifier = Modifier.weight(1f),
-                                                                        // 十六鍵沒有聲調交互：tone 一律 null，長按等於無效果。
-                                                                        tone = if (isSixteen) null else SoundNineKey.cellTones[cellIndex],
+                                                                        // 十五、十二鍵沒有聲調交互：tone 一律 null，長按無效果。
+                                                                        tone = if (isToneFree) null else SoundNineKey.cellTones[cellIndex],
                                                                         tokenSize = tokenSize,
-                                                                        // 十五鍵：格內音素一律擠一行（e eu i / w gw kw / m n ng / p t k）；
+                                                                        // 十五、十二鍵：格內音素一律單行排開（需求：不換行分段）；
                                                                         // 九鍵：4 個四角、3 個上二下一居中，維持原樣。
-                                                                        inlineTokens = isSixteen
+                                                                        inlineTokens = isToneFree
                                                                 )
                                                         }
                                                 }
@@ -220,15 +240,21 @@ fun SoundBoard(layout: KeyboardLayout, keyHeight: Dp) {
  * 這個對應是**按鍵塊的固有屬性**，不是畫面上的位置：
  * 例如十六鍵第 6 格 `[k, ng]` 就算被搬到右下角，它仍然是聲母格（霧藍）。
  */
-private fun zoneOf(isSixteen: Boolean, cellIndex: Int): SoundZone = if (isSixteen) {
-        when (cellIndex) {
+private fun zoneOf(isSixteen: Boolean, isTwelve: Boolean, cellIndex: Int): SoundZone = when {
+        isTwelve -> when (cellIndex) {
+                in 0..3 -> SoundZone.Consonant      // b f / d l / g h / w gw kw
+                in 4..7 -> SoundZone.Vowel          // a aa / e i / eo oe o / u yu
+                in 8..9 -> SoundZone.Consonant      // z c / s j
+                in 10..11 -> SoundZone.Coda         // m n ng / p t k（韻尾用法）
+                else -> SoundZone.None
+        }
+        isSixteen -> when (cellIndex) {
                 in 0..7 -> SoundZone.Consonant
                 in 8..12 -> SoundZone.Vowel
                 in 13..14 -> SoundZone.Coda
                 else -> SoundZone.None
         }
-} else {
-        when (cellIndex) {
+        else -> when (cellIndex) {
                 in 0..3 -> SoundZone.Consonant
                 in 4..6 -> SoundZone.Vowel
                 in 7..8 -> SoundZone.Coda
@@ -237,7 +263,7 @@ private fun zoneOf(isSixteen: Boolean, cellIndex: Int): SoundZone = if (isSixtee
 }
 
 /**
- * 十六鍵右下角的「符號預留鍵」。
+ * 十五鍵右下角的「符號預留鍵」。
  *
  * 目前只做一件事：短按切到符號鍵盤（與左下角數字鍵的長按同一個目的地）。
  * 之所以叫「預留」，是因為自訂排布完成後這個格子可以改放使用者自己的音素組；

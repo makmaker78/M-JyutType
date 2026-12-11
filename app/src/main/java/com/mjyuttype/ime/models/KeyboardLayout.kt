@@ -18,7 +18,10 @@ enum class KeyboardLayout(val identifier: Int) {
         SoundNineKey(5),
 
         /** 音區十六鍵（第 6 套）：同一套音區理念的 4×4 大按鍵版本，無聲調交互 */
-        SoundSixteenKey(6);
+        SoundSixteenKey(6),
+
+        /** 音區十二鍵（第 7 套，實驗性）：3 行 4 列，格內音素單行展示，無聲調交互 */
+        SoundTwelveKey(7);
 
         /** 26 鍵全鍵盤 */
         val isQwerty: Boolean
@@ -50,15 +53,23 @@ enum class KeyboardLayout(val identifier: Int) {
         val isSoundSixteenKey: Boolean
                 get() = (this == SoundSixteenKey)
 
+        /** 音區十二鍵（第 7 套）。與前兩套一樣刻意不併入 [isNineKey]。 */
+        val isSoundTwelveKey: Boolean
+                get() = (this == SoundTwelveKey)
+
         /**
-         * 「音區」系列（九鍵 + 十六鍵）。
+         * 「音區」系列（九鍵 + 十六鍵 + 十二鍵）。
          *
-         * 兩套共用同一個 [SoundGrid] 引擎與同一套大按鍵排版，凡是不需要區分格數的地方
-         * （候選生成、上屏回退、讀音補字、側欄）都用這個判斷，避免日後新增第四套時漏改。
+         * 三套共用同一個 [SoundGrid] 引擎與同一套大按鍵排版，凡是不需要區分格數的地方
+         * （候選生成、上屏回退、讀音補字、側欄）都用這個判斷，避免日後新增方案時漏改。
          * 原版九鍵 [isNineKey] 仍然只涵蓋 NineKey / NineKeyReverse，不受影響。
          */
         val isSoundGrid: Boolean
-                get() = isSoundNineKey || isSoundSixteenKey
+                get() = isSoundNineKey || isSoundSixteenKey || isSoundTwelveKey
+
+        /** 無聲調交互的音區方案（十六鍵、十二鍵）。 */
+        val isToneFreeSoundGrid: Boolean
+                get() = isSoundSixteenKey || isSoundTwelveKey
 
         companion object {
                 fun layoutOf(value: Int): KeyboardLayout = entries.find { it.identifier == value } ?: Qwerty
