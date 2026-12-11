@@ -1391,8 +1391,29 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          */
         val syllableFilter: MutableStateFlow<String?> by lazy { MutableStateFlow(null) }
 
-        /** 當前候選中出現過的讀音（帶聲調），按引擎原始順序去重，供左側篩選欄展示。 */
+        /** 當前候選中出現過的讀音（帶聲調），按常用度排序，供左側篩選欄展示。 */
         val candidateSyllables: MutableStateFlow<List<String>> by lazy { MutableStateFlow(emptyList()) }
+
+        /**
+         * 讀音欄排序：按每個讀音在候選池裡「最常用字」的詞庫排名排，不用候選池的出現順序。
+         *
+         * 九鍵 J/L/K 同格，joeng / loeng / koeng 的編碼完全一樣。舊寫法按候選池先後去重，
+         * 結果只有冷門字的 koeng 反而佔了最左邊，joeng / loeng 要滑動才看得到。
+         * 詞庫排名（Lexicon.number = rowid）越小越常用：loeng 的「兩」179、
+         * joeng 的「羊」191、koeng 的「強」1864，所以順序變成 loeng → joeng → koeng。
+         */
+        private fun orderSyllablesByLexiconRank(source: List<Candidate>): List<String> =
+                source.asSequence()
+                        .filter { it.isCantonese && it.text.isNotBlank() }
+                        .mapNotNull { item ->
+                                val syllable = JyutpingSyllableTool.firstWithoutTone(item.lexicon.romanization)
+                                if (syllable.isEmpty()) null else syllable to item.lexicon.number
+                        }
+                        .groupBy(keySelector = { it.first }, valueTransform = { it.second })
+                        .map { (syllable, ranks) -> syllable to (ranks.minOrNull() ?: Int.MAX_VALUE) }
+                        .sortedBy { it.second }
+                        .map { it.first }
+                        .toList()
 
         /**
          * 依目前候選池重新計算可篩選讀音，並校正失效的篩選值。
@@ -1415,12 +1436,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          *               這樣列表不會因為顯示上限（120 / 240 條）而少掉本來有字的讀音。
          */
         private fun refreshCandidateSyllables(source: List<Candidate> = candidates.value) {
-                val fresh: List<String> = source.asSequence()
-                        .filter { it.isCantonese && it.text.isNotBlank() }
-                        .map { candidate -> JyutpingSyllableTool.firstWithoutTone(candidate.lexicon.romanization) }
-                        .filter { it.isNotEmpty() }
-                        .distinct()
-                        .toList()
+                val fresh: List<String> = orderSyllablesByLexiconRank(source)
                 candidateSyllables.value = fresh
                 val current: String? = syllableFilter.value
                 if (current != null && fresh.none { it == current }) {
@@ -2035,9 +2051,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 // 這樣點過的讀音仍在原位、隨時能切換到下一個。
                 // 讀音一律用 firstWithoutTone 取（與展開頁篩選欄同一套規則），
                 // 空候選直接跳過：詞庫裡沒有字可出的讀音不該出現在欄裡。
-                val syllables: List<String> = toneOrdered.mapNotNull { item ->
-                        if (item.isNotCantonese || item.text.isBlank()) null else JyutpingSyllableTool.firstWithoutTone(item.lexicon.romanization).ifEmpty { null }
-                }.distinct()
+                val syllables: List<String> = orderSyllablesByLexiconRank(toneOrdered)
                 // shouldRefresh 表示輸入序列剛變過、需要換一批候選。
                 // 舊版在這裡無條件清空選中讀音：用戶點了側欄讀音後，
                 // 若正好趕上一次落後完成的後台查詢，選擇會被它清掉，看起來像「點了沒反應」。
