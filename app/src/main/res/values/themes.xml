@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.JyutpingApp" parent="Theme.Material3Expressive.DynamicColors.DayNight.NoActionBar" />
+    <style name="Theme.JyutpingApp" parent="Theme.Material3Expressive.DynamicColors.DayNight.NoActionBar">
+        <!-- 窗口底色先對齊內容色（Scaffold 的 surfaceContainerHighest）。
+             系統在 Compose 首幀之前只畫 windowBackground：主題預設是近白 / 近黑，
+             跟內容色差一檔，冷啟動就看得到「先灰一下」。 -->
+        <item name="android:windowBackground">?attr/colorSurfaceContainerHighest</item>
+    </style>
 </resources>

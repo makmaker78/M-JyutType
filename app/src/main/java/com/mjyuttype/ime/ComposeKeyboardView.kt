@@ -134,8 +134,8 @@ class ComposeKeyboardView(context: Context) : AbstractComposeView(context) {
                                                         TripleStrokeKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
                                                 }
                                                 KeyboardLayout.NineKey, KeyboardLayout.NineKeyReverse -> NineKeyKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
-                                                // 音區九鍵與音區十六鍵都走 NineKeyKeyboard（內部按佈局分派到 SoundBoard 大按鍵版面）。
-                                                KeyboardLayout.SoundNineKey, KeyboardLayout.SoundSixteenKey, KeyboardLayout.SoundTwelveKey -> NineKeyKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
+                                                // 音區九鍵與音區十二鍵都走 NineKeyKeyboard（內部按佈局分派到 SoundBoard 大按鍵版面）。
+                                                KeyboardLayout.SoundNineKey, KeyboardLayout.SoundTwelveKey -> NineKeyKeyboard(keyHeight = responsiveKeyHeight(keyOffset))
                                         }
                                         CompositionType.Pinyin -> CompositionLocalProvider(LocalWideKeyStyle provides true) {
                                                 CantoneseKeyboard(keyHeight = responsiveKeyHeight(keyOffset))

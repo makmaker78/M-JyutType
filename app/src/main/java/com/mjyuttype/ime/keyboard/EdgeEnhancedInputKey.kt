@@ -247,7 +247,10 @@ fun EdgeEnhancedInputKey(
                         Text(
                                 text = keyModel.primary.text.textCased(displayTextCase),
                                 color = if (isDarkMode) Color.White else Color.Black,
-                                fontSize = if (keyModel.primary.isTextSingular) (if (wideKeys) 22.sp else 24.sp) else 17.sp
+                                // 全鍵盤 10 列，鍵寬只有九鍵的三分之一左右；
+                                // 24sp 時字母幾乎撐滿鍵面，跟九鍵系列擺在一起像兩套鍵盤。
+                                // 收到 22sp（寬鍵 20sp）後字與鍵的比例和九鍵接近。
+                                fontSize = if (keyModel.primary.isTextSingular) (if (wideKeys) 20.sp else 22.sp) else 16.sp
                         )
                 }
                 if (shouldPreviewKey && isTouching) {

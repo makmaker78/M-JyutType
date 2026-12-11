@@ -138,3 +138,5 @@ obj/
 
 # 词包生成物（发布用的 lexicon_pack.txt 及其哈希，不入库）
 dist/
+.rel.json
+.upload.json

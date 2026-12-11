@@ -41,7 +41,7 @@ fun NineKeyKeyboard(keyHeight: Dp) {
         val needsNumberRow by context.needsNumberRow.collectAsState()
         val keyboardLayout by context.keyboardLayout.collectAsState()
         if (keyboardLayout.isSoundGrid) {
-                // 第 5 套音區九鍵與第 6 套音區十六鍵：大按鍵版面，實作在 SoundBoard.kt。
+                // 音區九鍵與音區十二鍵：大按鍵版面，實作在 SoundBoard.kt。
                 // 這裡提前返回，下面原版九鍵／九鍵反查的排版一行都不受影響。
                 SoundBoard(layout = keyboardLayout, keyHeight = keyHeight)
                 return

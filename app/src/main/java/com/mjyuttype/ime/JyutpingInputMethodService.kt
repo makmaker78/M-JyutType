@@ -5,6 +5,7 @@ import android.content.ClipDescription.MIMETYPE_TEXT_PLAIN
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
@@ -91,8 +92,8 @@ import com.mjyuttype.ime.models.RomanizationForm
 import com.mjyuttype.ime.models.Segmenter
 import com.mjyuttype.ime.models.Simplifier
 import com.mjyuttype.ime.models.SoundGrid
+import com.mjyuttype.ime.models.toneSuperscript
 import com.mjyuttype.ime.models.SoundNineKey
-import com.mjyuttype.ime.models.SoundSixteenKey
 import com.mjyuttype.ime.models.SoundSuggestion
 import com.mjyuttype.ime.models.SoundTwelveKey
 import com.mjyuttype.ime.models.GridTap
@@ -148,6 +149,8 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         // 上一次真正寫進窗口的色值。同色不重寫：反覆寫 navigationBarColor
         // 會讓系統在切 App / 熄屏喚醒時重新繪製，看起來就是「變一下」。
         private var lastAppliedNavBarColor: Int? = null
+        // 上一次寫進窗口的背景色，理由同上：窗口自身底色也要跟鍵盤一致，否則首幀會先露底。
+        private var lastAppliedWindowBackground: Int? = null
         // isCrossWindowBlurEnabled 在窗口短暫不可見（切 App、熄屏）時會回報 false，
         // 開機後一旦定下來就不再重測。之前每次 onStartInputView/onConfigurationChanged
         // 都重測並 attach()，正是背景色忽深忽淺的來源。
@@ -227,6 +230,17 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 @Suppress("DEPRECATION")
                                 win.navigationBarColor = argb
                                 lastAppliedNavBarColor = argb
+                        }
+                        // 窗口自身的背景也要跟鍵盤底色一致。
+                        //
+                        // Compose 首幀之前，IME 窗口先畫主題給的 windowBackground：
+                        // 那是近白 / 近黑（淺色 #FFFBFE、深色 #1C1B1F），而鍵盤用的是純白 / 純黑。
+                        // 深色下這兩者差一檔，彈出、切 App、熄屏喚醒時會先露一層深灰，看起來就是「閃一下」。
+                        // 這裡跟著主題一起寫成鍵盤底色；同色不重寫，避免反覆指派造成重繪。
+                        val windowBgArgb: Int = bgColor.toArgb()
+                        if (lastAppliedWindowBackground != windowBgArgb) {
+                                win.setBackgroundDrawable(ColorDrawable(windowBgArgb))
+                                lastAppliedWindowBackground = windowBgArgb
                         }
                 }
         }
@@ -790,8 +804,10 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         /**
          * 九宮格字母鍵 → 聲調的映射。
          *
-         * 映射規則：AA=1、ABC=2、DEF=3、GHI=4、JKL=5、MNO=6。
-         * PQRS / TUV / WXYZ 不參與（長按無效果），避免常用鍵被聲調功能搶走。
+         * 映射規則：AA=1、ABC=2、DEF=3、GHI=4、JKL=5、MNO=6、
+         * PQRS=7、TUV=8、WXYZ=9 —— 九聲全部可長按綁定。
+         * 7/8/9 是入聲，篩選時按「同調值 + 塞音韻尾」比對（見 [toneMatches]），
+         * 所以 sap6（十）能命中 9 聲、baat3（八）能命中 8 聲。
          *
          * AA 鍵在界面上是左上角那一格（`SpecialKey`），走的是
          * [nineKeyHandleAmbiguous]，所以單獨用 [aaKeyTone] 表示。
@@ -801,7 +817,10 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 KeypadCombo.DEF to 3,
                 KeypadCombo.GHI to 4,
                 KeypadCombo.JKL to 5,
-                KeypadCombo.MNO to 6
+                KeypadCombo.MNO to 6,
+                KeypadCombo.PQRS to 7,
+                KeypadCombo.TUV to 8,
+                KeypadCombo.WXYZ to 9
         )
 
         /** AA 鍵（九宮格左上角）對應的聲調。 */
@@ -830,7 +849,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         fun bindTone(tone: Int?) {
                 if (isKeyInputSuppressed) return
                 if (pulses.isEmpty()) return
-                val normalized: Int? = tone?.takeIf { it in 1..6 }
+                val normalized: Int? = tone?.takeIf { it in 1..9 }
                 boundTone.value = if (normalized == null || normalized == boundTone.value) null else normalized
                 applyBoundTone()
         }
@@ -849,6 +868,26 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 if (!isBuffering.value) return false
                 val first: InputPulse = pulses.firstOrNull() ?: return false
                 return first.isReverseLookupTrigger.not()
+        }
+
+        /**
+         * 候選讀音是否命中綁定的聲調（九聲）。
+         *
+         * 詞庫一律只標 1~6：入聲的 7/8/9 聲其實是「同調值 + 塞音韻尾」——
+         * 7＝1 聲、8＝3 聲、9＝6 聲，再以 -p / -t / -k 收尾。
+         * 所以綁 9 聲時要看 `sap6`（十，6 聲 + p 尾）而不是傻等一個不存在的 9。
+         * 與 [SoundGrid] 的 matchesTone 同一套規則，兩套鍵盤行為一致。
+         */
+        private fun toneMatches(romanization: String, bound: Int): Boolean {
+                val actual: Int = JyutpingSyllableTool.firstTone(romanization) ?: return true
+                if (bound in 1..6) return actual == bound
+                val equivalent: Int = when (bound) {
+                        7 -> 1
+                        8 -> 3
+                        else -> 6
+                }
+                val body: String = JyutpingSyllableTool.firstWithoutTone(romanization)
+                return actual == equivalent && (body.endsWith("p") || body.endsWith("t") || body.endsWith("k"))
         }
 
         /** 清除聲調綁定（重新輸入、切換輸入框時呼叫）。 */
@@ -871,13 +910,12 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          * 池子大小與綁定前完全一致。
          */
         private fun applyToneOrder(source: List<Candidate>): List<Candidate> {
-                val tone: Int? = boundTone.value ?: return source
+                val tone: Int = boundTone.value ?: return source
                 val matched: MutableList<Candidate> = ArrayList(source.size)
                 val others: MutableList<Candidate> = ArrayList(source.size)
                 for (candidate in source) {
-                        val candidateTone: Int? = JyutpingSyllableTool.firstTone(candidate.lexicon.romanization)
                         // 非粵語候選（英文、表情）沒有聲調，不受聲調約束，視為相符。
-                        val isMatch: Boolean = candidate.isNotCantonese || candidateTone == null || candidateTone == tone
+                        val isMatch: Boolean = candidate.isNotCantonese || toneMatches(candidate.lexicon.romanization, tone)
                         if (isMatch) matched.add(candidate) else others.add(candidate)
                 }
                 return matched + others
@@ -1324,7 +1362,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         private fun publishCandidates(display: List<Candidate>) {
                 val clean: List<Candidate> = sanitizeCandidates(display)
                 // 候選池空、且正在粵語輸入時，補一組聯想候選。
-                // 只在這一處注入，26 鍵 / 九鍵 / 音區九鍵 / 十五鍵 / 拼音全部覆蓋。
+                // 只在這一處注入，26 鍵 / 九鍵 / 音區九鍵 / 音區十二鍵 / 拼音全部覆蓋。
                 val final: List<Candidate> = if (clean.isEmpty()) {
                         val associated: List<Candidate> = buildAssociations()
                         if (associated.isEmpty()) clean else sanitizeCandidates(associated)
@@ -1710,9 +1748,8 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 suggestions
                         } else {
                                 val matched: List<Candidate> = suggestions.filter { candidate ->
-                                        val candidateTone: Int? = JyutpingSyllableTool.firstTone(candidate.lexicon.romanization)
                                         // 非粵語候選（英文、表情）沒有聲調，不受聲調約束。
-                                        candidate.isNotCantonese || candidateTone == null || candidateTone == tone
+                                        candidate.isNotCantonese || toneMatches(candidate.lexicon.romanization, tone)
                                 }
                                 matched.ifEmpty { suggestions }
                         }
@@ -1727,16 +1764,24 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         withContext(Dispatchers.Main) {
                                 // 輸入已換成新字母時，舊查詢的結果不要覆蓋當前候選
                                 if (!isActive) return@withContext
-                                // 聲調快捷：長按綁定聲調後，把聲調數字顯示在預編輯文字裡，
-                                // 與原版 QWERTY 直接按數字鍵的顯示一致（dim → dim4）。
-                                // 候選註釋本來就是 Full 讀音（如 dim4），所以候選欄與輸入框
-                                // 兩處都能看到同一個數字，不會一邊有、一邊沒有。
+                                // 聲調快捷：長按綁定聲調後，把聲調標在第一個音節的右上角。
+                                //
+                                // 兩個統一：位置統一在第一個音節，形式統一用上標（¹²³）。
+                                // 九鍵、九鍵反查與音區鍵盤共用這套顯示，切換布局不會再出現
+                                // 「有的標在第一個字、有的標在最後一個字」。
                                 //
                                 // 關鍵是「替換」不是「追加」：先把 mark 末尾既有的聲調數字剝掉，
-                                // 再補上新的。這樣把 1 改成 2 得到的是 dim2，不會變成 dim12
-                                //（兩個數字連寫，即「一二」）。
+                                // 再補上新的。這樣把 1 改成 2 得到的是 hai²，不會變成 hai12。
                                 val toneStrippedMark: String = mark.dropLastWhile { it.isCantoneseToneDigit }
-                                val visibleMark: String = toneStrippedMark + (tone?.toString() ?: PresetString.EMPTY)
+                                val visibleMark: String = if (tone == null) {
+                                        toneStrippedMark
+                                } else {
+                                        toneStrippedMark.split(' ')
+                                                .mapIndexed { index, part ->
+                                                        if (index == 0) part + toneSuperscript(tone) else part
+                                                }
+                                                .joinToString(separator = PresetString.SPACE)
+                                }
                                 currentInputConnection.setComposingText(visibleMark, 1)
                                 nineKeyCachedCandidates = suggestions
                                 updateSidebarEntries(shouldRefresh = true)
@@ -2161,18 +2206,17 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 boundTone.value = null
         }
 
-        //region 音區鍵盤（第 5 套九鍵 / 第 6 套十六鍵）
+        //region 音區鍵盤（音區九鍵 / 音區十二鍵）
 
         /**
          * 目前佈局對應的「音區」引擎。
          *
-         * 九鍵與十六鍵共用同一個 [SoundGrid] 實作，差別只在建構時注入的格位定義；
+         * 九鍵與十二鍵共用同一個 [SoundGrid] 實作，差別只在建構時注入的格位定義；
          * 這裡按當前佈局挑實例，呼叫方不需要再判斷是哪一套。
          * 不是音區方案時回傳 null —— 舊四套照原路徑走，一行都不受影響。
          */
         private fun soundGrid(): SoundGrid? = when {
                 keyboardLayout.value.isSoundNineKey -> SoundNineKey.grid
-                keyboardLayout.value.isSoundSixteenKey -> SoundSixteenKey.grid
                 keyboardLayout.value.isSoundTwelveKey -> SoundTwelveKey.grid
                 else -> null
         }
@@ -2197,7 +2241,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         }
 
         /**
-         * 逐音節聲調綁定（key = 音節序號 0-based，value = 1..6）。
+         * 逐音節聲調綁定（key = 音節序號 0-based，value = 1..9）。
          *
          * 沿用 1.0.2 原版的「長按綁聲調、只重排不刪字、再長按同一鍵取消、選字後清空」，
          * 但改成逐音節記錄，才能支援「連續打一串音節、只有其中幾個音節帶聲調」的詞組輸入。
@@ -2221,9 +2265,14 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         @Volatile
         private var gridToneAnchor: String? = null
 
-        /** 最近一次預覽的**最後一個音節**字母（去聲調），綁定聲調時取它當錨。 */
+        /**
+         * 最近一次預覽的**第一個音節**字母（去聲調），綁定聲調時取它當錨。
+         *
+         * 聲調統一標在第一個音節，錨也必須取第一個，否則會出現
+         * 「預編輯標在開頭、篩選卻按結尾那個音節」的錯位。
+         */
         @Volatile
-        private var gridPreviewTail: String? = null
+        private var gridPreviewHead: String? = null
 
         /**
          * 手指按下那一刻的錨快照。
@@ -2263,42 +2312,45 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         /**
          * 在手指按下、寫入那一格**之前**拍下「當前音節」的快照。
          *
-         * 取預覽的最後一個音節（使用者眼前看到的那串字母）；預覽還沒來得及更新時，
+         * 取預覽的第一個音節（使用者眼前看到的那串字母）；預覽還沒來得及更新時，
          * 退回輸入框裡正在組字的文字。兩者都是同步、便宜的讀取，不會卡輸入。
          */
         fun captureGridAnchor() {
-                gridAnchorSnapshot = gridPreviewTail ?: composingTailLetters()
+                gridAnchorSnapshot = gridPreviewHead ?: composingHeadLetters()
         }
 
-        /** 輸入框正在組字的最後一個音節字母（去聲調、去上標），取不到就回 null。 */
-        private fun composingTailLetters(): String? {
+        /** 輸入框正在組字的第一個音節字母（去聲調、去上標），取不到就回 null。 */
+        private fun composingHeadLetters(): String? {
                 val text: String = try {
                         currentInputConnection?.getTextBeforeCursor(24, 0)?.toString().orEmpty()
                 } catch (_: Exception) {
                         ""
                 }
                 return text.split(' ')
-                        .lastOrNull { it.isNotBlank() }
+                        .firstOrNull { it.isNotBlank() }
                         ?.filter { it.isLowercaseBasicLatinLetter }
                         ?.takeIf { it.isNotEmpty() }
         }
 
         /**
-         * 長按把聲調綁到「前面最近的那一個音節」；再長按同一聲調＝取消。
+         * 長按把聲調綁到**第一個音節**；再長按同一聲調＝取消。
          * 綁定本身不增刪候選，只觸發一次重排（嚴格校驗開啟時才會剔除不符讀音）。
+         *
+         * 之所以固定第一個音節：輸入框的預編輯也是標在第一個音節右上角，
+         * 兩邊必須一致，否則「眼睛看到標在開頭、程式卻在篩結尾」。
          */
         fun bindGridTone(tone: Int) {
                 if (isKeyInputSuppressed) return
                 if (pulses.isEmpty()) return
-                val normalized: Int = tone.takeIf { it in 1..6 } ?: return
-                val target: Int = maxOf(0, gridSyllableCount - 1)
+                val normalized: Int = tone.takeIf { it in 1..9 } ?: return
+                val target: Int = 0
                 val current: Map<Int, Int> = gridToneBindings.value
                 val isCancel: Boolean = current[target] == normalized
                 gridToneBindings.value = if (isCancel) current - target else current + (target to normalized)
                 // 錨用「按下那一刻」的快照，綁定期間不再變動：
                 // 這樣就算候選裡沒有該聲調的字、預覽回落成同格位的別的音節，
                 // 下一次篩選也不會被「帶跑」，更不會因為重排而自己漂到 faan。
-                gridToneAnchor = if (isCancel) null else (gridAnchorSnapshot ?: gridPreviewTail)
+                gridToneAnchor = if (isCancel) null else (gridAnchorSnapshot ?: gridPreviewHead)
                 refreshGridCandidates()
         }
 
@@ -2361,18 +2413,18 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         val grids: List<InputPulse.Grid> = newValue.filterIsInstance<InputPulse.Grid>()
                         if (grids.isEmpty()) return@launch
                         val taps: List<GridTap> = grids.map { GridTap(it.cellIndex, it.biasX, it.biasY) }
-                        // 兩套音區方案共用 SoundGrid 引擎，差別只在格位定義與有沒有聲調。
-                        // 十六鍵沒有聲調交互，一律傳空綁定、不啟用嚴格校驗。
+                        // 兩套音區方案共用 SoundGrid 引擎，差別只在格位定義。
+                        // 兩套都能長按定聲調（各格依序 1~9，十二鍵第 4 列不參與）。
                         val grid: SoundGrid? = soundGrid()
                         if (grid == null) return@launch
-                        val hasTone: Boolean = keyboardLayout.value.isSoundNineKey
-                        // 十二鍵與十五鍵都沒有聲調交互（isToneFreeSoundGrid）。
+                        val hasTone: Boolean = keyboardLayout.value.isSoundNineKey ||
+                                keyboardLayout.value.isSoundTwelveKey
                         val result: SoundSuggestion = grid.suggest(
                                 taps = taps,
                                 toneBindings = if (hasTone) gridToneBindings.value else emptyMap(),
                                 strictTone = hasTone && strictToneCheck.value,
                                 memory = memoryFrequencyMap(),
-                                // 十六鍵沒有聲調交互，錨一律不傳（傳了也只影響聲調分層）。
+                                // 沒有聲調綁定時不傳錨（傳了也只影響聲調分層）。
                                 toneAnchor = if (hasTone) gridToneAnchor else null
                         )
                         val converted: List<Candidate> = Converter.dispatch(
@@ -2385,17 +2437,34 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 charset = characterStandard.value,
                                 sessionState = sessionState
                         )
-                        val suggestions: List<Candidate> = sanitizeCandidates(converted).take(320)
+                        // 兜底：候選清單裡若全是「吃滿全部格位」的長詞，就補第一音節的單字。
+                        // 否則詞庫剛好沒有這個詞時，使用者會看到一條候選、退無可退。
+                        val hasShorter: Boolean = converted.any { it.text.length < result.syllableCount }
+                        val fallback: List<Candidate> = if (hasShorter) {
+                                emptyList()
+                        } else {
+                                Converter.dispatch(
+                                        memory = emptyList(),
+                                        defined = emptyList(),
+                                        texts = emptyList(),
+                                        symbols = emptyList(),
+                                        queried = grid.headSingles(taps = taps, limit = 4),
+                                        commentForm = RomanizationForm.Full,
+                                        charset = characterStandard.value,
+                                        sessionState = sessionState
+                                )
+                        }
+                        val suggestions: List<Candidate> = sanitizeCandidates(converted + fallback).take(320)
                         withContext(Dispatchers.Main) {
                                 if (!isActive) return@withContext
                                 // 預覽欄：拆分音節邊界，逐音節顯示已錄入的聲調。
                                 currentInputConnection.setComposingText(result.preview, 1)
-                                // 記住「最後一個音節」的字母，供下一次長按取錨：
+                                // 記住「第一個音節」的字母，供下一次長按取錨：
                                 // 預覽用的是上標聲調（¹²³），過濾字母時天然被排除；
                                 // 仍在綁定期間也照記，但綁定已取過錨，不會反向改寫。
-                                gridPreviewTail = result.preview
+                                gridPreviewHead = result.preview
                                         .split(' ')
-                                        .lastOrNull { it.isNotBlank() }
+                                        .firstOrNull { it.isNotBlank() }
                                         ?.filter { it.isLowercaseBasicLatinLetter }
                                         ?.takeIf { it.isNotEmpty() }
                                 nineKeyCachedCandidates = suggestions
@@ -2444,7 +2513,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                 }
                         }
                         KeyboardLayout.NineKey, KeyboardLayout.NineKeyReverse -> pulses = pulses.dropInputUnits(item.lexicon.inputCount)
-                        KeyboardLayout.SoundNineKey, KeyboardLayout.SoundSixteenKey, KeyboardLayout.SoundTwelveKey -> pulses = pulses.dropInputUnits(item.lexicon.inputCount)
+                        KeyboardLayout.SoundNineKey, KeyboardLayout.SoundTwelveKey -> pulses = pulses.dropInputUnits(item.lexicon.inputCount)
 
                 }
                 // 選詞後聲調綁定即失效：聲調只作用於「當前這個字」，
@@ -2559,7 +2628,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                                         inputLengthSequence = inputLengthSequence.dropLast(1)
                                         pulses = pulses.dropLast(lastInputLength)
                                 }
-                                KeyboardLayout.NineKey, KeyboardLayout.NineKeyReverse, KeyboardLayout.SoundNineKey, KeyboardLayout.SoundSixteenKey, KeyboardLayout.SoundTwelveKey -> {
+                                KeyboardLayout.NineKey, KeyboardLayout.NineKeyReverse, KeyboardLayout.SoundNineKey, KeyboardLayout.SoundTwelveKey -> {
                                         pulses = pulses.dropLast(1)
                                 }
                         }

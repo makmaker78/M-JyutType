@@ -66,7 +66,7 @@ private enum class ToneKeyPhase {
  * - **短按**：正常輸出該鍵的字母（走 [JyutpingInputMethodService.nineKeyHandle]）。
  * - **長按**（≥ [ToneLongPressMillis]）：為當前音節綁定聲調，不輸出字母。
  *   聲調映射由 [JyutpingInputMethodService.toneOfNineKey] 決定
- *   （ABC=2、DEF=3、GHI=4、JKL=5、MNO=6；PQRS/TUV/WXYZ 不參與）。
+ *   （ABC=2、DEF=3、GHI=4、JKL=5、MNO=6、PQRS=7、TUV=8、WXYZ=9）。
  *   緩衝區為空時沒有「當前音節」可綁，長按不做任何事。
  *
  * ## 手勢狀態機
@@ -79,7 +79,7 @@ private enum class ToneKeyPhase {
  *
  * ## 兩種情況下的輸入時機
  *
- * - **不參與聲調快捷**（總開關關閉，或 PQRS/TUV/WXYZ 這三個鍵）：
+ * - **不參與聲調快捷**（總開關關閉時的全部鍵）：
  *   完全沿用原版的 `detectTapGestures`，按下即輸入，行為與原版一字不差。
  * - **參與聲調快捷**：同樣**按下即輸入**（短按零延遲，手感與原版一致）；
  *   長按成立時先把剛寫入的字母撤回（[JyutpingInputMethodService.nineKeyRevertLast]），

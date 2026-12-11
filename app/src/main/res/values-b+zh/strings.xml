@@ -25,7 +25,7 @@
     <string name="guide_structure_reverse_lookup_heading">用拆字输入反查粤拼</string>
     <string name="guide_structure_reverse_lookup_body">拆字例如【林 = 木, 木】，以 q 开始，再输入两个字嘅粤拼: qmukmuk → 林。</string>
     <string name="guide_layouts_heading">六套输入方案</string>
-    <string name="guide_layouts_body">26 键：全键盘直接打粤拼\n26 键三拼：每字最多三码\n粤拼九键：九宫格按字母分组\n九键反查：左上角 R / V / X / Q 反查，长按定 1 声\n大九键音区：按声母／元音／韵尾分区的大按键（实验性）\n十五键音区：同一理念的 4+4+4+3 版本，第 4 行三格更宽，无声调（实验性）</string>
+    <string name="guide_layouts_body">26 键：全键盘直接打粤拼\n26 键三拼：每字最多三码\n粤拼九键：九宫格按字母分组，长按定 1–9 声\n九键反查：左上角 R / V / X / Q 反查，长按定 1 声\n九格音区：按声母、元音、韵尾分区，长按定 1–9 声（实验性）\n十二格音区：4 列 3 行，每格最多三个音素，长按定 1–9 声（实验性）</string>
     <string name="guide_layouts_note">在工具列的键盘图标里切换方案，选中后自动回到输入介面</string>
     <string name="guide_abbreviated_input_heading">简拼</string>
     <string name="guide_abbreviated_input_row1">首字母简拼，例如 nh → 你好。</string>
@@ -124,10 +124,9 @@
     <string name="keyboard_layout_layout_triple_stroke">26 键三拼</string>
     <string name="keyboard_layout_layout_nine_key">粤拼九键</string>
     <string name="keyboard_layout_layout_nine_key_reverse">九键反查</string>
-    <string name="keyboard_layout_layout_sound_nine_key">大九键音区（实验性）</string>
-    <string name="keyboard_layout_layout_sound_sixteen_key">十五键音区（实验性）</string>
-    <string name="keyboard_layout_layout_sound_twelve_key">十二键音区（实验性）</string>
-    <string name="settings_section_sound_nine_key">大九键音区（实验性）</string>
+    <string name="keyboard_layout_layout_sound_nine_key">九格音区（实验性）</string>
+    <string name="keyboard_layout_layout_sound_twelve_key">十二格音区（实验性）</string>
+    <string name="settings_section_sound_nine_key">九格音区（实验性）</string>
     <string name="keyboard_settings_strict_tone_check_title">严格声调校验（学习专用）</string>
     <string name="keyboard_settings_strict_tone_check_subtitle">默认关闭：指定声调只把该声调的字排到前面，其余声调的字仍可选。开启后才会隐藏声调不符的字。</string>
     <string name="keyboard_settings_sound_nine_key_tone_map">长按前六格依次指定 1–6 声，后三格不指定声调；声调只作用于刚输入的那一个音节，不会串到后面。</string>
@@ -213,7 +212,7 @@
     <string name="about_changelog_heading">关于这个版本</string>
     <string name="about_update_heading">相对原版改了什么</string>
     <string name="about_update_subtitle">基于 yuetyam 开源粤拼输入法 0.68.0 的二次修改</string>
-    <string name="about_update_body">1.0.3：新增两套实验性键盘方案\n大九键音区（实验性，大按键版）、十五键音区（实验性）。两套键盘都支持按键内位置偏向加权：落点倾向辅助排序，不强制锁定候选。\n\n1.0.2：配色跳变与读音同步修复\n修正熄屏唤醒瞬间的配色跳变；读音列表只列出词库里确实有候选字的读音，点选高亮更清楚；读音与候选保持同步，切换后不再出现空白或「暂无候选」。\n\n1.0.1：首个定制版\n设置页按「键盘、输入、候选与词库、关于」分类，二级页改用分组卡片；退格手势支持轻点删一字、长按连删、左滑慢删或快删、右滑撤销、上滑清空；每次删除单独记一段，可逐段撤销；新增一套九键输入，左上角改为 AA，一按打出 aa；123 与符号键短按进数字页、长按进符号页；九键长按 AA、ABC、DEF、GHI、JKL、MNO 定为 1–6 声；读音筛选与候选同步；词库扩至 253,521 条，支持在线更新。</string>
+    <string name="about_update_body">1.0.4：新增十二格音区\n新增十二格音区（4 列 3 行），每格最多三个音素；九格音区调整按键位置，声母格不再重复韵尾音素。词库更新，词条有增补。修复连续按键拼出生造词，修复深色模式下键盘弹出时的底色跳变。音区方案收敛为九格、十二格两套。\n\n1.0.3：新增实验性键盘方案\n九格音区（实验性）支持按键内位置偏向加权：落点倾向辅助排序，不强制锁定候选。\n\n1.0.2：配色跳变与读音同步修复\n修正熄屏唤醒瞬间的配色跳变；读音列表只列出词库里确实有候选字的读音，点选高亮更清楚；读音与候选保持同步，切换后不再出现空白或「暂无候选」。\n\n1.0.1：首个定制版\n设置页按「键盘、输入、候选与词库、关于」分类，二级页改用分组卡片；退格手势支持轻点删一字、长按连删、左滑慢删或快删、右滑撤销、上滑清空；每次删除单独记一段，可逐段撤销；新增一套九键输入，左上角改为 AA，一按打出 aa；123 与符号键短按进数字页、长按进符号页；九键长按 AA、ABC、DEF、GHI、JKL、MNO 定为 1–6 声；读音筛选与候选同步；词库扩至 253,521 条，支持在线更新。</string>
     <string name="about_app_heading">关于本应用</string>
     <string name="about_app_subtitle">原项目、协议与致谢</string>
     <string name="about_app_body">基于 yuetyam 开源的粤拼输入法（v0.68.0，CC0-1.0）二次开发，本版为个人定制版，与原作者无隶属关系。\n\n粤语词库来自 rime-cantonese（CC BY 4.0）与 Unicode Unihan，版权归各词表作者所有。源代码沿用原项目协议公开。</string>

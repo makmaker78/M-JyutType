@@ -30,10 +30,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mjyuttype.ime.JyutpingInputMethodService
 import com.mjyuttype.ime.feedback.SoundEffect
+import com.mjyuttype.ime.models.isInlineSoundRow
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * 音區鍵盤（九鍵 / 十六鍵）的一格。
+ * 音區鍵盤（九鍵 / 十二鍵）的一格。
  *
  * ## 一格為什麼顯示好幾個音素
  *
@@ -49,11 +50,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * - **短按**：把整格音素集合送進緩衝區（按下即輸入，零延遲）。
  * - **長按（≥180ms）**：撤回剛寫入的那一格，為當前音節綁定聲調
- *   （前六格依序 1..6，後三格不參與）。**不彈面板、沒有常駐聲調條**。
+ *   （九格依序 1..9，後三格是入聲 7/8/9）。**不彈面板、沒有常駐聲調條**。
  *   再長按同一格＝取消；選字後自動清空，不會串到下一個音節。
  * - 聲調快捷總開關關閉時，長按完全無效果，短按照舊。
  *
- * 十六鍵（第 6 套）沒有聲調交互：呼叫時 `tone` 傳 null，長按等於無效果，短按照舊。
+ * 十二鍵同樣支援長按定聲調：每行前 3 格依序 1~9 聲，第 4 列 `tone` 傳 null，長按無效果。
  *
  * ## 外觀
  *
@@ -75,7 +76,7 @@ fun SoundGridKey(
         /** 這一格的音區（聲母／元音／韻尾），決定淡染與圓點顏色。 */
         zone: SoundZone,
         modifier: Modifier,
-        /** 長按這一格綁定的聲調（1..6）；null＝這格不參與聲調，長按無效果。 */
+        /** 長按這一格綁定的聲調（1..9）；null＝這格不參與聲調，長按無效果。 */
         tone: Int? = null,
         /**
          * 格內音素的字級。**同一個版面只給一個值**，不再依音素多寡分 24/22/19/17 四檔——
@@ -83,13 +84,16 @@ fun SoundGridKey(
          */
         tokenSize: TextUnit = 20.sp,
         /**
-         * 格內音素是否**全部排成一行**。
+         * 格內三個音素是否**排成一行**（條件式，不是整版開關）。
          *
-         * - `true`（十五鍵）：2 個音素左右、3 個音素三等分並排。十五鍵的格子寬，
-         *   一列排開最好認，也不會出現「第三個字母落單在下一行」。
-         * - `false`（九鍵）：4 個音素四角、3 個音素上二下一（下面那個居中）。
+         * - `true`（十二鍵）：只有三個**單字母**才排成一行、三等分（`p t k`）；
+         *   含雙字母的格（`w gw kw`／`eo oe o`／`m n ng`）仍是上二下一，
+         *   否則 `gw`／`oe`／`ng` 會跟隔壁黏成一團。
+         * - `false`（預設，九鍵）：3 個音素一律上二下一、下面那個居中。
+         *
+         * 判斷規則必須與 [SoundGrid] 的落點座標同構，所以兩邊共用 [isInlineSoundRow]。
          */
-        inlineTokens: Boolean = false
+        inlineUnigrams: Boolean = false
 ) {
         val view = LocalView.current
         val context = LocalContext.current as JyutpingInputMethodService
@@ -185,14 +189,15 @@ fun SoundGridKey(
         ) {
                 // 格內排版：等分，錨點與引擎的落點假設一一對應。
                 //
-                // - 十五鍵（[inlineTokens]）：全部一行，2 個坐 25% / 75%，3 個坐 1/6、1/2、5/6；
-                // - 九鍵：4 個四角（25% / 75% × 上下），3 個上二下一、下面那個**居中**。
+                // - 三個單字母（十二鍵的 p t k）：一行三等分，坐 1/6、1/2、5/6；
+                // - 其餘：2 個左右、3 個上二下一（下面那個**居中**）、4 個四角。
                 //
                 // 兩種排法都由 `weight(1f)` 等分而來，所以跨鍵間距自然一致；
                 // 座標必須與 [SoundGrid] 的 tokenCenter 同構，否則點的位置會對不上眼睛。
-                val rows: List<List<String>> = remember(tokens, inlineTokens) {
+                val singleRow: Boolean = inlineUnigrams && isInlineSoundRow(tokens)
+                val rows: List<List<String>> = remember(tokens, inlineUnigrams) {
                         when {
-                                inlineTokens -> listOf(tokens)
+                                singleRow -> listOf(tokens)
                                 tokens.size <= 2 -> listOf(tokens)
                                 else -> listOf(tokens.take(2), tokens.drop(2))
                         }
@@ -223,8 +228,9 @@ fun SoundGridKey(
                                                         color = colors.ink,
                                                         textAlign = TextAlign.Center,
                                                         // 字級由呼叫方統一指定：一版鍵盤只有一種大小。
-                                                        // 單行且 3 個音素時再收一點，讓並排的三個字之間有縫。
-                                                        fontSize = if (inlineTokens && row.size >= 3) tokenSize * 0.92f else tokenSize,
+                                                        // 三字母單行時也一樣大——p / t / k 都是窄字母，
+                                                        // 三等分後仍有餘裕，縮小反而比隔壁格突兀。
+                                                        fontSize = tokenSize,
                                                         // 行距略大於字身，兩排字拉開但不推走錨點。
                                                         lineHeight = tokenSize * 1.08f,
                                                         // 字重一律 Normal：一格裡幾個字母粗細一致，

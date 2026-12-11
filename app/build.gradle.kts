@@ -19,10 +19,10 @@ android {
                 minSdk = 33
                 targetSdk = 37
                 // 版本碼必須高於設備上已裝的任何版本，否則無法覆蓋安裝（1.0.0 用過 75）。
-                // 同時 DatabasePreparer 用它作資料庫檔名，改動會從 assets 重新複製內置詞庫，
-                // 這正是本版需要的：確保設備上拿到含完整反查表的那份 95MB 詞庫。
-                versionCode = 91
-                versionName = "1.0.3"
+                // 同時 DatabasePreparer 用它作資料庫檔名：版本碼一變，首次啟動會重新解壓
+                // 一份內置詞庫（約 100MB），所以裝完第一次彈鍵盤會等幾秒，之後恢復正常。
+                versionCode = 103
+                versionName = "1.0.4"
                 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
                 vectorDrawables.useSupportLibrary = true
         }
@@ -50,6 +50,13 @@ android {
                                 getDefaultProguardFile("proguard-android-optimize.txt"),
                                 "proguard-rules.pro"
                         )
+                        // 與測試包用同一把金鑰簽名：已安裝測試包的裝置可直接覆蓋安裝，
+                        // 不必卸載（卸載會連詞庫與設定一起清掉）。正式發布時換成正式金鑰。
+                        signingConfig = if (hasCustomDebugStore.get()) {
+                                signingConfigs.getByName("CustomDebug")
+                        } else {
+                                signingConfigs.getByName("debug")
+                        }
                 }
         }
         buildFeatures {

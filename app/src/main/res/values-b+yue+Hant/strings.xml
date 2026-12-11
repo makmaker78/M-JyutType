@@ -25,7 +25,7 @@
     <string name="guide_structure_reverse_lookup_heading">用拆字輸入反查粵拼</string>
     <string name="guide_structure_reverse_lookup_body">拆字例如【林 = 木, 木】，以 q 開始，再輸入兩個字嘅粵拼: qmukmuk → 林。</string>
     <string name="guide_layouts_heading">六套輸入方案</string>
-    <string name="guide_layouts_body">26 鍵：全鍵盤直接打粵拼\n26 鍵三拼：每字最多三碼\n粵拼九鍵：九宮格按字母分組\n九鍵反查：左上角 R / V / X / Q 反查，長按定 1 聲\n大九鍵音區：按聲母／元音／韻尾分區的大按鍵（實驗性）\n十五鍵音區：同一理念的 4+4+4+3 版本，第 4 行三格更寬，無聲調（實驗性）</string>
+    <string name="guide_layouts_body">26 鍵：全鍵盤直接打粵拼\n26 鍵三拼：每字最多三碼\n粵拼九鍵：九宮格按字母分組，長按定 1–9 聲\n九鍵反查：左上角 R / V / X / Q 反查，長按定 1 聲\n九格音區：按聲母、元音、韻尾分區，長按定 1–9 聲（實驗性）\n十二格音區：4 列 3 行，每格最多三個音素，長按定 1–9 聲（實驗性）</string>
     <string name="guide_layouts_note">在工具列的鍵盤圖標裡切換方案，選中後自動回到輸入介面</string>
     <string name="guide_abbreviated_input_heading">簡拼</string>
     <string name="guide_abbreviated_input_row1">首字母簡拼，例如 nh → 你好。</string>
@@ -124,10 +124,9 @@
     <string name="keyboard_layout_layout_triple_stroke">26 鍵三拼</string>
     <string name="keyboard_layout_layout_nine_key">粵拼九鍵</string>
     <string name="keyboard_layout_layout_nine_key_reverse">九鍵反查</string>
-    <string name="keyboard_layout_layout_sound_nine_key">大九鍵音區（實驗性）</string>
-    <string name="keyboard_layout_layout_sound_sixteen_key">十五鍵音區（實驗性）</string>
-    <string name="keyboard_layout_layout_sound_twelve_key">十二鍵音區（實驗性）</string>
-    <string name="settings_section_sound_nine_key">大九鍵音區（實驗性）</string>
+    <string name="keyboard_layout_layout_sound_nine_key">九格音區（實驗性）</string>
+    <string name="keyboard_layout_layout_sound_twelve_key">十二格音區（實驗性）</string>
+    <string name="settings_section_sound_nine_key">九格音區（實驗性）</string>
     <string name="keyboard_settings_strict_tone_check_title">嚴格聲調校驗（學習專用）</string>
     <string name="keyboard_settings_strict_tone_check_subtitle">預設關閉：揀咗聲調只係將嗰個聲調嘅字排去前面，其他聲調嘅字依然揀得。開啟之後先會收起聲調唔啱嘅字。</string>
     <string name="keyboard_settings_sound_nine_key_tone_map">長按頭六格依次揀 1–6 聲，後三格唔揀聲調；聲調只作用於啱啱輸入嗰個音節，唔會過落後面。</string>
@@ -213,7 +212,7 @@
     <string name="about_changelog_heading">關於呢個版本</string>
     <string name="about_update_heading">相對原版改咗乜</string>
     <string name="about_update_subtitle">基於 yuetyam 開源粵拼輸入法 0.68.0 嘅二次修改</string>
-    <string name="about_update_body">1.0.3：新增兩套實驗性鍵盤方案\n大九鍵音區（實驗性，大按鍵版）、十五鍵音區（實驗性）。兩套鍵盤都支援按鍵內位置偏向加權：落點傾向輔助排序，唔強制鎖定候選。\n\n1.0.2：配色跳變同讀音同步修復\n修正熄屏喚醒嗰陣嘅配色跳變；讀音列表只列出詞庫裡確實有候選字嘅讀音，點選高亮更清楚；讀音同候選保持同步，切換之後唔再出現空白或者「暫無候選」。\n\n1.0.1：第一個定製版\n設置頁按「鍵盤、輸入、候選與詞庫、關於」分類，二級頁改用分組卡片；退格手勢支援輕點刪一個字、長按連刪、左滑慢刪或快刪、右滑撤銷、上滑清空；每次刪除單獨記一段，可以逐段撤銷；新增一套九鍵輸入，左上角改做 AA，一按打出 aa；123 同符號鍵短按入數字頁、長按入符號頁；九鍵長按 AA、ABC、DEF、GHI、JKL、MNO 定 1–6 聲；讀音篩選同候選同步；詞庫擴到 253,521 條，支持在線更新。</string>
+    <string name="about_update_body">1.0.4：新增十二格音區\n新增十二格音區（4 列 3 行），每格最多三個音素；九格音區調整按鍵位置，聲母格唔再重複韻尾音素。詞庫更新，詞條有增補。修復連續按鍵拼出生造詞，修復深色模式下彈鍵盤嘅底色跳變。音區方案收斂為九格、十二格兩套。\n\n1.0.3：新增實驗性鍵盤方案\n九格音區（實驗性）支援按鍵內位置偏向加權：落點傾向輔助排序，唔強制鎖定候選。\n\n1.0.2：配色跳變同讀音同步修復\n修正熄屏喚醒嗰陣嘅配色跳變；讀音列表只列出詞庫裡確實有候選字嘅讀音，點選高亮更清楚；讀音同候選保持同步，切換之後唔再出現空白或者「暫無候選」。\n\n1.0.1：第一個定製版\n設置頁按「鍵盤、輸入、候選與詞庫、關於」分類，二級頁改用分組卡片；退格手勢支援輕點刪一個字、長按連刪、左滑慢刪或快刪、右滑撤銷、上滑清空；每次刪除單獨記一段，可以逐段撤銷；新增一套九鍵輸入，左上角改做 AA，一按打出 aa；123 同符號鍵短按入數字頁、長按入符號頁；九鍵長按 AA、ABC、DEF、GHI、JKL、MNO 定 1–6 聲；讀音篩選同候選同步；詞庫擴到 253,521 條，支持在線更新。</string>
     <string name="about_app_heading">關於本應用</string>
     <string name="about_app_subtitle">原項目、協議與致謝</string>
     <string name="about_app_body">基於 yuetyam 開源嘅粵拼輸入法（v0.68.0，CC0-1.0）二次開發，本版為個人定製版，與原作者並無隸屬關係。\n\n粵語詞庫來自 rime-cantonese（CC BY 4.0）同 Unicode Unihan，版權歸各詞表作者所有。原始碼沿用原項目協議公開。</string>

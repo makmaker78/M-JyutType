@@ -29,12 +29,12 @@ data class SoundSuggestion(
  * 「音區」鍵盤的通用查詢引擎——**格位由建構子注入**，與具體按鍵排布解耦。
  *
  * 同一份引擎同時服務：
- * - [SoundNineKey]：3×3 音區九鍵（第 5 套，實驗性）；
- * - [SoundSixteenKey]：4×4 音區十六鍵（第 6 套）。
+ * - [SoundNineKey]：3×3 音區九鍵（實驗性）；
+ * - [SoundTwelveKey]：4×3 音區十二鍵（實驗性）。
  *
- * 兩者的差別只有「每一格放哪些音素」與「有沒有聲調交互」，
+ * 兩者的差別只有「每一格放哪些音素」與「聲調綁在哪幾格」，
  * 查詢、排序、位置加權、預覽、長詞索引全部共用這裡的實作 ——
- * 因此十六鍵的覆蓋性與九鍵完全同一水準，不需要另一套演算法。
+ * 因此十二鍵的覆蓋性與九鍵完全同一水準，不需要另一套演算法。
  *
  * ## 與原版 T9 九鍵的分野
  *
@@ -68,16 +68,45 @@ data class SoundSuggestion(
  * `位置傾向分 + 聲調匹配分 + 詞組優先級 + 用戶歷史詞頻`，詳見 [scoreOf]。
  * 聲調預設只加分、不刪字；開啟「嚴格聲調校驗」才剔除不匹配的讀音。
  */
+
+/** 3 個音素、且每個都是單字母時排成一行；`gw`／`oe`／`ng` 這類雙字母仍上二下一。 */
+fun isInlineSoundRow(tokens: List<String>): Boolean =
+        tokens.size == 3 && tokens.all { it.length == 1 }
+
+/**
+ * 把聲調數字轉成上標字元（1→¹、5→⁵）。
+ *
+ * 為什麼用上標：上屏後 `nei⁵ hou²` 讀起來像音標，數字不會跟字母搶高度，
+ * 也不會把行距撐開；而 `nei5 hou2` 那串數字在正中間，看起來像打字打錯了。
+ * 這些字元（U+00B9/B2/B3、U+2074~2076）在 Android 的 Noto / Roboto 都有，
+ * 不依賴任何字型資源。
+ *
+ * 九鍵與音區鍵盤共用這一份，兩邊的預編輯才會長得一樣。
+ */
+fun toneSuperscript(tone: Int?): String = when (tone) {
+        1 -> "\u00B9"
+        2 -> "\u00B2"
+        3 -> "\u00B3"
+        4 -> "\u2074"
+        5 -> "\u2075"
+        6 -> "\u2076"
+        else -> ""
+}
+
 class SoundGrid(
         /** 這個鍵盤的格位定義：每一格是一組音素字串，順序即按鍵視覺順序。 */
         val cells: List<List<String>>,
         /**
-         * 3 音素格的排版：`true` = 同一行三等分（十五鍵），`false` = 上二下一、下面居中（九鍵）。
+         * 3 音素格的排版規則：`true` = 三個**單字母**時排成一行三等分；
+         * `false`（預設）= 一律上二下一、下面居中。
+         *
+         * 只放行單字母，是因為 `gw`／`oe`／`ng` 這種雙字母擠成一行會跟隔壁黏住；
+         * 三軸鍵盤的 `p t k` 則一行排開最好認。
          *
          * 這個旗標**只影響落點座標**，不影響候選集合；但必須與 UI 的排法一致，
          * 否則點在左邊會被算成「離中間最近」，位置加權就會反向。
          */
-        private val inlineThreeTokens: Boolean = false
+        private val inlineUnigrams: Boolean = false
 ) {
 
         /** 每一格全部音素（給 UI 顯示用）。 */
@@ -117,7 +146,7 @@ class SoundGrid(
          * 產生候選。
          *
          * @param taps 已按下的格位序列（含每次點擊的落點）
-         * @param toneBindings 逐音節聲調（key = 音節序號 0-based，value = 1..6）
+         * @param toneBindings 逐音節聲調（key = 音節序號 0-based，value = 1..9）
          * @param strictTone 「嚴格聲調校驗（學習專用）」是否開啟
          * @param memory 用戶歷史詞頻，key = `word + '\u0000' + romanization`
          * @param limit 回傳上限
@@ -577,24 +606,23 @@ class SoundGrid(
         /**
          * 某音素在格子內的「中心」座標，**必須與 UI 排版一致**。
          *
-         * UI 是「行與列都等分」，所以字母永遠坐在 25% / 75% 這組錨點上，換算成
-         * ±1 的相對座標就是 ±0.5：
+         * UI 是「行與列都等分」，所以字母坐在 25% / 75%（或三等分的 1/6、1/2、5/6）
+         * 這組錨點上，換算成 ±1 的相對座標就是：
          *
          * - 1 個：正中
-         * - 2 個：左／右（單排）
-         * - 3 個：左上／右上／**左下**（第三個與第一個同列，右下留空）
+         * - 2 個：左／右
+         * - 3 個：單字母排一行 → 左／中／右；否則上二下一（左上／右上／**下中**）
          * - 4 個：四角
          *
          * 若兩邊不一致，會出現「螢幕上字母明明在左邊、程式卻認為它在上面」的錯位，
          * 位置加權就變成瞎猜。
          */
-        private fun tokenCenter(size: Int, index: Int): Pair<Float, Float> = when {
-                size <= 1 -> 0f to 0f
-                size == 2 -> if (index == 0) -0.5f to 0f else 0.5f to 0f
-                // 3 個音素：十五鍵是「一行三等分」（-0.667 / 0 / 0.667），
-                // 九鍵是「上二下一、下面居中」（-0.5,-0.5 / 0.5,-0.5 / 0,0.5）。
-                // 兩種都必須與 UI 的排法同構，否則點的位置會對不上眼睛。
-                size == 3 -> if (inlineThreeTokens) {
+        private fun tokenCenter(tokens: List<String>, index: Int): Pair<Float, Float> = when {
+                tokens.size <= 1 -> 0f to 0f
+                tokens.size == 2 -> if (index == 0) -0.5f to 0f else 0.5f to 0f
+                // 3 個音素：單字母排「一行三等分」（-0.667 / 0 / 0.667），
+                // 其餘「上二下一、下面居中」（-0.5,-0.5 / 0.5,-0.5 / 0,0.5）。
+                tokens.size == 3 -> if (inlineUnigrams && isInlineSoundRow(tokens)) {
                         when (index) {
                                 0 -> -0.667f to 0f
                                 1 -> 0f to 0f
@@ -640,7 +668,7 @@ class SoundGrid(
                 if (strength <= 0.0) return NEUTRAL_POSITION_SCORE
                 val index: Int = tokenIndex.coerceIn(0, tokens.size - 1)
                 val distances: DoubleArray = DoubleArray(tokens.size) { position ->
-                        val (cx, cy) = tokenCenter(tokens.size, position)
+                        val (cx, cy) = tokenCenter(tokens, position)
                         val dx: Double = (biasX - cx).toDouble()
                         val dy: Double = (biasY - cy).toDouble()
                         sqrt(dx * dx + dy * dy)
@@ -761,7 +789,7 @@ class SoundGrid(
                         }
                         if (best == null || bestLength == 0) break
                         val index: Int = parts.size
-                        parts.add(best + superscriptTone(toneBindings[index]))
+                        parts.add(best + toneSuperscript(toneBindings[index]))
                         cursor += bestLength
                 }
                 if (parts.isEmpty()) return rawLetters(taps)
@@ -811,28 +839,10 @@ class SoundGrid(
                                 }
                         }
                         if (used == 0) return null
-                        parts.add(syllable + superscriptTone(toneBindings[index]))
+                        parts.add(syllable + toneSuperscript(toneBindings[index]))
                         cursor += used
                 }
                 return AlignedPreview(parts, cursor)
-        }
-
-        /**
-         * 把聲調數字轉成上標字元（1→¹、5→⁵）。
-         *
-         * 為什麼用上標：上屏後 `nei⁵ hou²` 讀起來像音標，數字不會跟字母搶高度，
-         * 也不會把行距撐開；而 `nei5 hou2` 那串數字在正中間，看起來像打字打錯了。
-         * 這些字元（U+00B9/B2/B3、U+2074~2076）在 Android 的 Noto / Roboto 都有，
-         * 不依賴任何字型資源。
-         */
-        private fun superscriptTone(tone: Int?): String = when (tone) {
-                1 -> "\u00B9"
-                2 -> "\u00B2"
-                3 -> "\u00B3"
-                4 -> "\u2074"
-                5 -> "\u2075"
-                6 -> "\u2076"
-                else -> ""
         }
 
         /** 單一音節的字母串能否剛好用格位 [from, to) 拼出。 */
@@ -1029,6 +1039,28 @@ class SoundGrid(
         //region 查庫
 
         /** 按完整拼寫精確查詞庫；`spell` 是字母逐位乘 100 累加的 Long。 */
+        /**
+         * 兜底：取第一個音節能拼出的單字，按詞頻由前到後。
+         *
+         * 音區查詞是按「音節數 = 字數」精確匹配的：輸入了 7 格、切成 3 個音節，
+         * 就只查三字詞。詞庫剛好沒有這個三字詞時，候選裡只剩一些吃滿格位的長詞，
+         * 單字一個都不出現 —— 使用者看到的就是「出不來、也不讓我選字」。
+         *
+         * 這個方法把第一音節的常用單字撈出來，讓呼叫方接在長詞後面當退路：
+         * 選掉第一個字，剩下的格位還能繼續打。
+         */
+        fun headSingles(taps: List<GridTap>, limit: Int = 4): List<Lexicon> {
+                if (taps.isEmpty()) return emptyList()
+                val matches: ArrayList<SyllableMatch> = ArrayList()
+                val top: Int = minOf(taps.size, LongPhraseIndex.MAX_CELLS_PER_SYLLABLE)
+                for (end in 1..top) {
+                        matches.addAll(matchSyllables(taps.subList(0, end).map { cells[it.cellIndex] }, 0, end))
+                }
+                if (matches.isEmpty()) return emptyList()
+                val phrases: List<String> = matches.distinctBy { it.text }.map { it.text }
+                return queryWords(phrases = phrases, charCount = 1, pulseCount = taps.size).take(limit)
+        }
+
         private fun queryWords(phrases: Collection<String>, charCount: Int, pulseCount: Int): List<Lexicon> {
                 if (phrases.isEmpty()) return emptyList()
                 val codes: List<Long> = phrases.mapNotNull { spellCode(it) }.distinct().take(MAX_SPELL_PER_QUERY_LONG)

@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""生成「大九键音区 / 十五键音区」格位示意图（GDI+ 绘制，输出 PNG）。
+"""生成「大九键音区」格位示意图（GDI+ 绘制，输出 PNG）。
 
 排版严格照真机：
-  - 九键：一格 4 个音素摆四角（左上／右上／左下／右下），3 个音素摆「上二下一居中」，
-    键顶正中还有一枚浅灰声调数字（长按这一格绑第几声）；
-  - 十五键：一格内的音素一行排开，没有声调数字。
+  - 3 个音素摆「上二下一居中」，2 个音素左右分排；
+    键顶正中还有一枚浅灰声调数字（长按这一格绑第几声）。
 每格下面标出这一格的发音部位（双唇音 / 舌尖音 / 软腭音 …）。
 
-格位数据照抄 models/SoundNineKey.kt 与 models/SoundSixteenKey.kt，
-改了键盘一定要同时改这里，否则 README 上的图会骗人。
+格位数据照抄 models/SoundNineKey.kt，改了键盘一定要同时改这里。
 
 用法：python tools/make_layout_diagrams.py
-输出：docs/images/sound-nine-key.png、docs/images/sound-sixteen-key.png
+输出：docs/images/sound-nine-key.png
 """
 import json
 import os
@@ -26,58 +24,51 @@ OUT_DIR = os.path.join(ROOT, "docs", "images")
 # 与 models/SoundNineKey.kt 的 cells 逐格对应（3 行 × 3 格）：(音素, 发音部位, 声调)
 NINE_ROWS = [
     ("第 1 行\n声母", [
-        (["b", "p", "m", "f"], "双唇音 · 唇齿音", 1),
-        (["d", "t", "n", "l"], "舌尖音", 2),
-        (["g", "k", "h", "ng"], "软腭音 · 喉音", 3),
+        (["b", "f"], "双唇音 · 唇齿音", 1),
+        (["d", "l"], "舌尖音", 2),
+        (["g", "h", "j"], "软腭音 · 喉音 · 硬腭半元音", 3),
     ]),
-    ("第 2 行\n声母／元音", [
-        (["z", "c", "s", "j"], "齿音 · 硬腭半元音", 4),
-        (["a", "aa", "e", "i"], "前元音", 5),
+    ("第 2 行\n元音／声母", [
+        (["a", "aa", "e", "i"], "前元音", 4),
+        (["z", "c", "s"], "齿音", 5),
         (["u", "o", "oe", "yu"], "后元音 · 圆唇元音", 6),
     ]),
     ("第 3 行\n半元音／韵尾", [
         (["w", "gw", "kw"], "半元音 · 圆唇化声母", 7),
-        (["n", "m", "ng"], "鼻音韵尾", 8),
-        (["k", "t", "p"], "入声塞尾", 9),
+        (["k", "t", "p"], "入声塞尾", 8),
+        (["n", "m", "ng"], "鼻音韵尾", 9),
     ]),
 ]
 NINE_KINDS = [
     ["initial", "initial", "initial"],
-    ["initial", "vowel", "vowel"],
+    ["vowel", "initial", "vowel"],
     ["initial", "coda", "coda"],
 ]
 
-# 与 models/SoundSixteenKey.kt 的 cells 逐格对应（4 + 4 + 4 + 3）
-SIXTEEN_ROWS = [
+TWELVE_ROWS = [
     ("第 1 行\n声母", [
-        (["b", "p"], "双唇塞音", None),
-        (["m", "f"], "双唇鼻音 · 唇齿擦音", None),
-        (["d", "t"], "舌尖塞音", None),
-        (["n", "l"], "舌尖鼻音 · 边音", None),
-    ]),
-    ("第 2 行\n声母", [
-        (["g", "h"], "软腭塞音 · 喉擦音", None),
-        (["k", "ng"], "软腭塞音 · 软腭鼻音", None),
-        (["z", "c"], "齿龈塞擦音", None),
-        (["s", "j"], "齿龈擦音 · 硬腭半元音", None),
-    ]),
-    ("第 3 行\n元音", [
-        (["a", "aa"], "低元音", None),
-        (["e", "eu", "i"], "前元音", None),
-        (["o", "oe"], "圆唇元音", None),
-        (["u", "yu"], "圆唇高元音", None),
-    ]),
-    ("第 4 行\n半元音／韵尾", [
+        (["b", "f"], "双唇音 · 唇齿音", 1),
+        (["d", "l"], "舌尖音", 2),
+        (["g", "h"], "软腭音 · 喉音", 3),
         (["w", "gw", "kw"], "半元音 · 圆唇化声母", None),
+    ]),
+    ("第 2 行\n元音", [
+        (["a", "aa"], "低元音", 4),
+        (["e", "i"], "前元音", 5),
+        (["u", "yu"], "圆唇高元音", 6),
+        (["eo", "oe", "o"], "圆唇元音", None),
+    ]),
+    ("第 3 行\n声母／韵尾", [
+        (["z", "c"], "齿龈塞擦音", 7),
+        (["s", "j"], "噝音 · 硬腭半元音", 8),
+        (["p", "t", "k"], "塞音 · 入声塞尾", 9),
         (["m", "n", "ng"], "鼻音韵尾", None),
-        (["p", "t", "k"], "入声塞尾", None),
     ]),
 ]
-SIXTEEN_KINDS = [
-    ["initial", "initial", "initial", "initial"],
+TWELVE_KINDS = [
     ["initial", "initial", "initial", "initial"],
     ["vowel", "vowel", "vowel", "vowel"],
-    ["initial", "coda", "coda"],
+    ["initial", "initial", "coda", "coda"],
 ]
 
 KIND_STYLE = {
@@ -231,24 +222,20 @@ $bmp.Dispose()
 """
 
 
-def place_tokens(tokens, inline, size_full, size_three):
+def place_tokens(tokens, size_full):
     """按真机规则算每个音素的锚点（相对键面的 0~1 坐标）。
 
-    九键 4 个：四角（左上／右上／左下／右下）；3 个：上二下一、下面居中；2 个：左右。
-    十五键：全部一行，2 个坐 25%/75%，3 个坐 1/6、1/2、5/6。
+    4 个：四角；3 个：上二下一、下面居中；2 个：左右。
+    真机的 tokenCenter 就是这套锚点，两边必须一致。
     """
     placed = []
     count = len(tokens)
-    if inline:
-        for index, token in enumerate(tokens):
-            anchor = (index + 0.5) / count
-            size = size_three if count >= 3 else size_full
-            placed.append({"text": token, "ax": anchor, "ay": 0.54, "size": size})
-        return placed
     if count >= 4:
         spots = [(0.27, 0.32), (0.73, 0.32), (0.27, 0.72), (0.73, 0.72)]
     elif count == 3:
-        spots = [(0.27, 0.32), (0.73, 0.32), (0.5, 0.72)]
+        inline = all(len(t) == 1 for t in tokens)
+        spots = ([(0.22, 0.5), (0.5, 0.5), (0.78, 0.5)] if inline
+                 else [(0.27, 0.32), (0.73, 0.32), (0.5, 0.72)])
     else:
         spots = [(0.27, 0.5), (0.73, 0.5)]
     for token, (ax, ay) in zip(tokens, spots):
@@ -256,7 +243,7 @@ def place_tokens(tokens, inline, size_full, size_three):
     return placed
 
 
-def build_spec(title, subtitle, rows, kinds, note, width, legend, inline=False):
+def build_spec(title, subtitle, rows, kinds, note, width, legend):
     padX, padY, gutter, gap, keyH = 40, 34, 132, 14, 116
     typo = {
         "title": 30,
@@ -292,7 +279,7 @@ def build_spec(title, subtitle, rows, kinds, note, width, legend, inline=False):
         keys = []
         for (tokens, caption, tone), kind in zip(cells, row_kinds):
             keys.append({
-                "tokens": place_tokens(tokens, inline, typo["token"], typo["token"] * 0.9),
+                "tokens": place_tokens(tokens, typo["token"]),
                 "tone": tone,
                 "caption": caption,
                 "kind": kind,
@@ -343,9 +330,9 @@ def main():
     ]
     specs = {
         "sound-nine-key": build_spec(
-            "大九键音区 · 格位示意",
+            "九格音区 · 格位示意",
             [
-                "一格四个音：左上、右上、左下、右下各一个；键顶正中那枚小数字，是长按这一格要定的声调。",
+                "一格四个音时摆四角；三个音上排两个、下面一个居中；两个音左右分排。键顶正中那枚小数字，是长按这一格要定的声调。",
                 "整格是一个按键，落点偏向哪一角，哪个音就往前排 —— 只调顺序，不排除其他音。",
             ],
             NINE_ROWS,
@@ -354,18 +341,17 @@ def main():
             1020,
             legend,
         ),
-        "sound-sixteen-key": build_spec(
-            "十五键音区 · 格位示意",
+        "sound-twelve-key": build_spec(
+            "十二格音区 · 格位示意",
             [
-                "4 + 4 + 4 + 3：同一套分区摊到 15 个更大的键面，格子宽，音素一行排开。",
-                "第 4 行三格平均铺满整行；本方案没有声调交互。",
+                "4 列 3 行。三个单字母音素排成一行，含双字母的格仍摆上二下一。键顶那枚小数字，是长按这一格要定的声调。",
+                "格子多、每格音素少，重码比九格低；代价是单键变小，落点要更准。",
             ],
-            SIXTEEN_ROWS,
-            SIXTEEN_KINDS,
-            ["每格下面写的是这一格音素的发音部位；声母、元音、韵尾用底色区分。"],
-            1080,
+            TWELVE_ROWS,
+            TWELVE_KINDS,
+            ["「p t k」与「m n ng」只在韵尾格出现，声母格不再重复这六个音素。"],
+            1190,
             legend,
-            inline=True,
         ),
     }
 

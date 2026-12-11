@@ -322,10 +322,11 @@ fun ReverseLookupSpecialKey(modifier: Modifier) {
                                 }
                         }
                 }
-                // 鍵頂數字放在最後才不會被鍵面背景蓋掉：只有「長按真的會定聲調」時才標 1；
-                // 反查選擇器狀態下長按做的是另一件事，標了數字反而騙人。
+                // 鍵頂數字放在最後才不會被鍵面背景蓋掉。
+                // 與同排 ABC=2 / DEF=3 一樣常顯：這一格佔的是原本 AA 的位置，
+                // 有字母在組字時長按就是定第 1 聲，標上「1」才對得上旁邊的 2、3。
                 NineKeyDigitBadge(
-                        tone = if (toneShortcutEnabled && isBuffering) context.aaKeyTone else null,
+                        tone = if (toneShortcutEnabled) context.aaKeyTone else null,
                         isDarkMode = isDarkMode
                 )
         }

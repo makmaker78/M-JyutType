@@ -55,7 +55,7 @@ import com.mjyuttype.ime.presets.AltPresetColor
 import com.mjyuttype.ime.presets.PresetColor
 
 /**
- * 音區鍵盤（第 5 套九鍵 / 第 6 套十六鍵）的視覺皮膚。
+ * 音區鍵盤（音區九鍵 / 音區十二鍵）的視覺皮膚。
  *
  * ## 為什麼要另起一套配色
  *
@@ -329,6 +329,7 @@ fun SoundSpaceKey(modifier: Modifier) {
         val isHighContrastPreferred by context.isHighContrastPreferred.collectAsState()
         val colors = soundColors(isDarkMode, isHighContrastPreferred)
         val keyForm by context.spaceKeyForm.collectAsState()
+        val density = LocalDensity.current
         var isPressing by remember { mutableStateOf(false) }
         var isDragging by remember { mutableStateOf(false) }
         SoundKeySurface(
@@ -377,8 +378,10 @@ fun SoundSpaceKey(modifier: Modifier) {
         ) {
                 Text(
                         text = if (isDragging) "← →" else keyForm.text(),
-                        color = colors.inkSoft,
-                        fontSize = 14.sp,
+                        // 與原版九鍵空格鍵同一字級、同一墨色：音區鍵盤用柔和灰(inkSoft)時，
+                        // 「粵拼」在白鍵上發灰、看着比九鍵暗一檔，切布局時很明顯。
+                        color = colors.ink,
+                        fontSize = with(density) { 16.dp.toSp() },
                         fontWeight = FontWeight.Normal,
                         maxLines = 1
                 )

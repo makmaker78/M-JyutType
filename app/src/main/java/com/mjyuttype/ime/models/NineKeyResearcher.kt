@@ -55,7 +55,21 @@ object NineKeyResearcher {
                 val tailSegmentation: NineKeySegmentation = NineKeySegmenter.segment(combos = tailCombos)
                 val tailLexicons: List<Lexicon> = search(combos = tailCombos, segmentation = tailSegmentation, limit = 20)
                 if (tailLexicons.isEmpty()) return fetched
-                val head: Lexicon = fetched.first()
+                // 拼尾巴時優先挑「多字詞」當頭。
+                //
+                // 同樣吃掉 5 格，`更`（gaang1）和 `下午`（haa6 ng5）在九鍵上完全同碼；
+                // 單字碰巧同碼的機率高得多，拿它去接尾巴就會拼出「更四點」這種
+                // 詞庫裡根本不存在的組合。優先取二字以上的詞，才對得上使用者想打的東西
+                //（打字 → 下午四點）。
+                //
+                // 另外，單字要拿來拼，必須本身夠常用（[COMMON_SINGLE_LIMIT] 以內）。
+                // 否則「覬」這類生僻字會被拉來接尾巴，拼出「覬系」這種誰也看不懂的東西——
+                // 使用者看到的是一個佔着第一位的生造詞，還以為是詞庫壞了。
+                val headPool: List<Lexicon> = fetched.filter { it.inputCount == firstInputCount }
+                val head: Lexicon = headPool
+                        .filter { it.text.length >= 2 || it.number <= COMMON_SINGLE_LIMIT }
+                        .maxWithOrNull(compareBy<Lexicon> { it.text.length }.thenByDescending { it.number })
+                        ?: fetched.first()
                 val concatenated: List<Lexicon> = tailLexicons.mapNotNull { head + it }
                         .sorted()
                         .take(1)
@@ -177,4 +191,12 @@ object NineKeyResearcher {
                 }
                 return items
         }
+
+        /**
+         * 單字能參與「首尾拼接」的常用度上限（詞庫編號，越小越常用）。
+         *
+         * 兩萬以內大約涵蓋日常用字；再往後就是「覬」「覷」這類只在古籍和專業書裡
+         * 出現的字。讓它們參與拼接，只會拼出使用者看不懂的生造詞。
+         */
+        private const val COMMON_SINGLE_LIMIT: Int = 20000
 }

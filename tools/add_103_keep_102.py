@@ -25,36 +25,36 @@ FILES = [
 NEW_103 = {
     "values": r"""1.0.3:
 
-Two new experimental layouts
-Phonetic 9-Key (experimental, large keys) and Phonetic 15-Key (experimental). Both add position-biased weighting inside each key: where you tap nudges the ranking, and never locks in a candidate.
+New experimental layout
+Phonetic 9-Key (experimental, large keys) adds position-biased weighting inside each key: where you tap nudges the ranking, and never locks in a candidate.
 
 1.0.2:
 """,
     "values-b+zh": r"""1.0.3：
 
-新增两套实验性键盘方案
-音区九键（实验性，大按键版）、音区十五键（实验性）。两套键盘都支持按键内位置偏向加权：落点倾向辅助排序，不强制锁定候选。
+新增实验性键盘方案
+音区九键（实验性，大按键版）支持按键内位置偏向加权：落点倾向辅助排序，不强制锁定候选。
 
 1.0.2：
 """,
     "values-b+zh+Hant": r"""1.0.3：
 
-新增兩套實驗性鍵盤方案
-音區九鍵（實驗性，大按鍵版）、音區十五鍵（實驗性）。兩套鍵盤都支援按鍵內位置偏向加權：落點傾向輔助排序，不強制鎖定候選。
+新增實驗性鍵盤方案
+音區九鍵（實驗性，大按鍵版）支援按鍵內位置偏向加權：落點傾向輔助排序，不強制鎖定候選。
 
 1.0.2：
 """,
     "values-b+yue": r"""1.0.3：
 
-新增两套实验性键盘方案
-音区九键（实验性，大按键版）、音区十五键（实验性）。两套键盘都支持按键内位置偏向加权：落点倾向辅助排序，唔强制锁定候选。
+新增实验性键盘方案
+音区九键（实验性，大按键版）支持按键内位置偏向加权：落点倾向辅助排序，唔强制锁定候选。
 
 1.0.2：
 """,
     "values-b+yue+Hant": r"""1.0.3：
 
-新增兩套實驗性鍵盤方案
-音區九鍵（實驗性，大按鍵版）、音區十五鍵（實驗性）。兩套鍵盤都支援按鍵內位置偏向加權：落點傾向輔助排序，唔強制鎖定候選。
+新增實驗性鍵盤方案
+音區九鍵（實驗性，大按鍵版）支援按鍵內位置偏向加權：落點傾向輔助排序，唔強制鎖定候選。
 
 1.0.2：
 """,
