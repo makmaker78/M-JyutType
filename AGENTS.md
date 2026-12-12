@@ -203,7 +203,7 @@ Reverse-lookup branches call `Converter.transformed()` directly. Candidates carr
 
 Start from `ComposeKeyboardView.kt`, `models/KeyboardForm.kt`, `models/KeyboardLayout.kt`, and the relevant package. A new persistent option normally also requires a key in `UserSettingsKey.kt`, service state/update logic, settings UI, and localized resources.
 
-The main Cantonese layouts are QWERTY, Triple Stroke, and NineKey. Numeric and stroke reverse lookup each have optional dedicated keypad forms. Stroke lookup uses `StrokeKeyboard` for the regular layout and `TailoredStrokeKeyboard` for the dedicated layout; the latter is controlled by `useDedicatedStrokeLayout` and the Stroke Reverse Lookup section of `keyboard/SettingsScreen.kt`.
+The main Cantonese layouts are QWERTY, Triple Stroke, NineKey, and the two phonetic-grid layouts (`SoundNineKey`, 3x3, and `SoundTwelveKey`, 3x4), which share the `SoundGrid` query engine. Numeric and stroke reverse lookup each have optional dedicated keypad forms. Stroke lookup uses `StrokeKeyboard` for the regular layout and `TailoredStrokeKeyboard` for the dedicated layout; the latter is controlled by `useDedicatedStrokeLayout` and the Stroke Reverse Lookup section of `keyboard/SettingsScreen.kt`.
 
 Check phone and tablet, portrait and landscape, soft and physical keyboard branches where relevant. Keyboard UI is hosted by an `InputMethodService`, so do not assume behavior from a normal activity preview alone.
 
@@ -211,7 +211,7 @@ IME metadata is in `app/src/main/res/xml/input_method.xml` and `app/src/main/res
 
 ### Candidate or input behavior
 
-Trace both the QWERTY path and the nine-key path. They use related but separate segmenters and researchers. Check composing text, cancellation, candidate ordering, selection offsets, partial candidate consumption, character conversion, and learned-memory updates.
+Trace the QWERTY path, the nine-key path, and the phonetic-grid path. They use related but separate segmenters, researchers, and query engines; the grid path matches whole syllables against `spell` (letter code) plus a matching `char_count`, then re-checks the romanization because long spells wrap at 64 bits. Check composing text, cancellation, candidate ordering, selection offsets, partial candidate consumption, character conversion, and learned-memory updates.
 
 ### Launcher search and reference data
 
@@ -243,7 +243,7 @@ Cantonese (`yue`) and Chinese (`zh`) are separate resource families. Cantonese i
 
 ## Key paths
 
-- Android source: `app/src/main/java/org/jyutping/jyutping/`
+- Android source: `app/src/main/java/com/mjyuttype/ime/`
 - Android resources: `app/src/main/res/`
 - Bundled assets: `app/src/main/assets/`
 - App toolchain versions: `gradle/libs.versions.toml`
@@ -254,3 +254,4 @@ Cantonese (`yue`) and Chinese (`zh`) are separate resource families. Cantonese i
 - Generator toolchain versions: `preparing/gradle/libs.versions.toml`
 - F-Droid Store metadata: `metadata/`
 - CI workflow: `.github/workflows/ci.yaml`
+- Lexicon maintenance scripts: `tools/` (Python, run against `app/src/main/assets/` and the SQLite files; `verify_long_input.py` and `verify_sidebar_order.py` check the phonetic-layout engine through its Python mirror)

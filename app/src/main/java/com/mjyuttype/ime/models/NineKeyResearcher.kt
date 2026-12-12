@@ -55,25 +55,29 @@ object NineKeyResearcher {
                 val tailSegmentation: NineKeySegmentation = NineKeySegmenter.segment(combos = tailCombos)
                 val tailLexicons: List<Lexicon> = search(combos = tailCombos, segmentation = tailSegmentation, limit = 20)
                 if (tailLexicons.isEmpty()) return fetched
-                // 拼尾巴時優先挑「多字詞」當頭。
+                // 拼尾巴只在「兩頭都是常用詞」時才做。
                 //
-                // 同樣吃掉 5 格，`更`（gaang1）和 `下午`（haa6 ng5）在九鍵上完全同碼；
-                // 單字碰巧同碼的機率高得多，拿它去接尾巴就會拼出「更四點」這種
-                // 詞庫裡根本不存在的組合。優先取二字以上的詞，才對得上使用者想打的東西
-                //（打字 → 下午四點）。
-                //
-                // 另外，單字要拿來拼，必須本身夠常用（[COMMON_SINGLE_LIMIT] 以內）。
-                // 否則「覬」這類生僻字會被拉來接尾巴，拼出「覬系」這種誰也看不懂的東西——
-                // 使用者看到的是一個佔着第一位的生造詞，還以為是詞庫壞了。
+                // 同一個拼碼底下總有生僻字和冷門詞。讓它們參與拼接，就會拼出
+                // 詞庫裡根本沒有、也沒人看得懂的組合，使用者還以為是詞庫壞了。
+                // 所以頭和尾都要在 [COMMON_WORD_LIMIT] 以內，而且至少兩個字——
+                // 單字碰巧同碼的機率高得多，拿單字去接尾巴就會湊出讀不通的東西。
                 val headPool: List<Lexicon> = fetched.filter { it.inputCount == firstInputCount }
                 val head: Lexicon = headPool
-                        .filter { it.text.length >= 2 || it.number <= COMMON_SINGLE_LIMIT }
+                        .filter { it.text.length >= 2 && it.number <= COMMON_WORD_LIMIT }
                         .maxWithOrNull(compareBy<Lexicon> { it.text.length }.thenByDescending { it.number })
-                        ?: fetched.first()
-                val concatenated: List<Lexicon> = tailLexicons.mapNotNull { head + it }
+                        ?: return fetched
+                val tail: Lexicon = tailLexicons
+                        .filter { it.text.length >= 2 && it.number <= COMMON_WORD_LIMIT }
+                        .minByOrNull { it.number }
+                        ?: return fetched
+                // 拼出來的東西是「臨時湊的」，不是詞庫裡真有的詞，排位不能壓過真詞。
+                // 兩段都夠常用，湊起來也未必說得通：「月餅」+「少將」就是一條誰都
+                // 看不懂的組合，排在第一條反而把真正的四字詞擠掉。所以真詞（兩字以上）
+                // 排前面，湊出來的緊跟其後，單字墊底。
+                val concatenated: List<Lexicon> = listOfNotNull(head + tail)
                         .sorted()
                         .take(1)
-                return concatenated + fetched
+                return fetched.filter { it.text.length >= 2 } + concatenated + fetched.filter { it.text.length < 2 }
         }
 
         private suspend fun query(inputLength: Int, segmentation: NineKeySegmentation, limit: Int? = null): List<Lexicon> {
@@ -193,10 +197,10 @@ object NineKeyResearcher {
         }
 
         /**
-         * 單字能參與「首尾拼接」的常用度上限（詞庫編號，越小越常用）。
+         * 能參與「首尾拼接」的常用詞上限（詞庫編號，越小越常用）。
          *
-         * 兩萬以內大約涵蓋日常用字；再往後就是「覬」「覷」這類只在古籍和專業書裡
-         * 出現的字。讓它們參與拼接，只會拼出使用者看不懂的生造詞。
+         * 四萬以內大致是日常書面語和口語詞；再往後就是只在專業書和古籍裡
+         * 出現的冷字冷詞。讓它們參與拼接，只會拼出使用者看不懂的生造詞。
          */
-        private const val COMMON_SINGLE_LIMIT: Int = 20000
+        private const val COMMON_WORD_LIMIT: Int = 40000
 }

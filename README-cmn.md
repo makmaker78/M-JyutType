@@ -1,3 +1,6 @@
+> 本文是**上游原版说明**的存档，仅用于保留原项目的介绍与下载入口。
+> 本版（M-JyutType）的功能、安装与许可见 [README.md](README.md)。
+
 README in [粵語(Cantonese)](README.md) | [English](README-en.md)
 
 粵拼輸入法

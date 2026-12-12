@@ -1,3 +1,6 @@
+> This file archives the **upstream project README** and is kept only for its introduction and download links.
+> For this customised build (M-JyutType), see [README.md](README.md).
+
 README in [粵語(Cantonese)](README.md) | [普通話(Mandarin)](README-cmn.md)
 
 Jyutping

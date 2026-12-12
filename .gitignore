@@ -140,3 +140,6 @@ obj/
 dist/
 .rel.json
 .upload.json
+
+# 本地词库备份与删除/恢复日志（不入库）
+db-backup/

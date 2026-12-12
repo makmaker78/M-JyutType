@@ -21,8 +21,8 @@ android {
                 // 版本碼必須高於設備上已裝的任何版本，否則無法覆蓋安裝（1.0.0 用過 75）。
                 // 同時 DatabasePreparer 用它作資料庫檔名：版本碼一變，首次啟動會重新解壓
                 // 一份內置詞庫（約 100MB），所以裝完第一次彈鍵盤會等幾秒，之後恢復正常。
-                versionCode = 103
-                versionName = "1.0.4"
+                versionCode = 109
+                versionName = "1.0.5"
                 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
                 vectorDrawables.useSupportLibrary = true
         }

@@ -1,3 +1,5 @@
+> 下列渠道属于**上游原项目**，与本定制版无关；本版（M-JyutType）的问题请在本仓库提 issue。
+
 [Email](mailto:support@jyutping.app) : `support@jyutping.app`
 
 [Telegram Group](https://t.me/jyutping) : `@jyutping`

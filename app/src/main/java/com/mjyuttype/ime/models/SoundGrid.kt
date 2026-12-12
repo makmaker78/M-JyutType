@@ -168,8 +168,19 @@ class SoundGrid(
                 toneAnchor: String? = null
         ): SoundSuggestion {
                 if (taps.isEmpty()) return SoundSuggestion(emptyList(), "", 0)
-                // 最後一格可能只是下一個音節的起頭，全長查不到時退一格再查一次。
-                val lengths: List<Int> = if (taps.size > 1) listOf(taps.size, taps.size - 1) else listOf(taps.size)
+                // 前幾格可能已經構成完整的詞，尾巴還有半截或整個下一音節。
+                // 退格搜索必須覆蓋「一個音節最多佔幾格」，不能只退一格：
+                // 打了三個字再接一個音節時是 9 格，整串在詞庫裡找不到對應的四字詞，
+                // 要一直退到 6 格才命中那三個字。舊版只退 1 格，停在 8 格（半截音節）上，
+                // 候選就整個空了——使用者看到的就是「打到某個字母就再也沒字」。
+                //
+                // 但逐格亂退會白白多跑幾次查庫（9 格退到 6 格要試 9/8/7/6 四次），
+                // 半截音節（`fa` 之於 `faat`）查了必然為空。所以只在**音節邊界**上試：
+                // 9 格切成三個字加一個音節，邊界是 9 和 6，兩次就命中。
+                val boundaries: List<Int> = syllableBoundaries(taps)
+                val lengths: List<Int> = (listOf(taps.size) + boundaries.filter { it < taps.size })
+                        .distinct()
+                        .take(MAX_BACKOFF_TRIES)
                 var result: SearchResult? = null
                 for (length in lengths) {
                         val slice: List<GridTap> = taps.subList(0, length)
@@ -230,6 +241,36 @@ class SoundGrid(
         //region 查詢主流程
 
         private class SearchResult(val candidates: List<Lexicon>, val syllableCount: Int)
+
+        /**
+         * 這串點擊裡「前 L 格剛好能切成若干完整音節」的所有 L，由大到小。
+         *
+         * 退格查庫只在這些長度上做：半截音節（只打了聲母加一半韻母）怎麼查都是空的，
+         * 只會白等一次資料庫往返。打了三個字再接一個完整音節時，邊界是 9 和 6，
+         * 兩次就能退回前面那個三字詞。
+         */
+        private fun syllableBoundaries(taps: List<GridTap>): List<Int> {
+                val reachable: BooleanArray = BooleanArray(taps.size + 1)
+                reachable[0] = true
+                val fitsCache: HashMap<Long, Boolean> = HashMap(taps.size * 4)
+                for (end in 1..taps.size) {
+                        for (cellsUsed in 1..LongPhraseIndex.MAX_CELLS_PER_SYLLABLE) {
+                                val start: Int = end - cellsUsed
+                                if (start < 0 || !reachable[start]) continue
+                                val key: Long = start.toLong() * 100L + end.toLong()
+                                val fits: Boolean = fitsCache.getOrPut(key) {
+                                        val tokenSets: List<List<String>> =
+                                                taps.subList(start, end).map { cells[it.cellIndex] }
+                                        matchSyllables(tokenSets, 0, tokenSets.size).isNotEmpty()
+                                }
+                                if (fits) {
+                                        reachable[end] = true
+                                        break
+                                }
+                        }
+                }
+                return (taps.size downTo 1).filter { reachable[it] }
+        }
 
         private fun search(
                 taps: List<GridTap>,
@@ -859,9 +900,31 @@ class SoundGrid(
                 return walk(0, from)
         }
 
-        /** 尾巴（還沒成音節）原樣拼出，讓用戶看得到自己按了什麼。 */
+        /**
+         * 尾巴（還沒成音節）原樣拼出，讓用戶看得到自己按了什麼。
+         *
+         * 一格有多個音素時，取「離落點最近」的那一個，不能永遠取第一個。
+         * `b f` 同格時點右半邊是在打 `f`，若預覽一律顯示 `b`，
+         * 使用者會以為自己的 f 沒按進去——實際上引擎兩條路都試過了，
+         * 只是畫面回饋成 b，看起來就像「打到 f 就斷了」。
+         */
         private fun rawLetters(taps: List<GridTap>): String =
-                taps.joinToString(separator = "") { cells[it.cellIndex].firstOrNull() ?: "" }
+                taps.joinToString(separator = "") { tap ->
+                        val tokens: List<String> = cells[tap.cellIndex]
+                        if (tokens.size <= 1) {
+                                tokens.firstOrNull() ?: ""
+                        } else {
+                                val nearest: Int = tokens.indices.maxByOrNull { index ->
+                                        relativeTokenScore(
+                                                tokens = tokens,
+                                                tokenIndex = index,
+                                                biasX = tap.biasX,
+                                                biasY = tap.biasY
+                                        )
+                                } ?: 0
+                                tokens[nearest]
+                        }
+                }
 
         //endregion
 
@@ -1159,6 +1222,9 @@ class SoundGrid(
         private const val MAX_SPELL_PER_QUERY_LONG: Int = 20_000
         private const val MAX_WORDS_PER_SYLLABLE_COUNT: Int = 4_000
         private const val MAX_EXPLORE_STEPS: Int = 20_000
+
+        /** 退格查庫最多試幾個音節邊界：夠退回上一個完整的詞，又不會退到單字上白等。 */
+        private const val MAX_BACKOFF_TRIES: Int = 6
         /**
          * 走「枚舉切分 + spell 查庫」的音節數上限。
          *

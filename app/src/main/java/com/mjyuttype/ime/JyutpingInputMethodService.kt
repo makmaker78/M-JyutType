@@ -67,6 +67,7 @@ import com.mjyuttype.ime.memory.nineKeySearch
 import com.mjyuttype.ime.memory.suggest
 import com.mjyuttype.ime.models.BasicInputEvent
 import com.mjyuttype.ime.models.Candidate
+import com.mjyuttype.ime.models.CandidateSyllableOrder
 import com.mjyuttype.ime.models.CangjieConverter
 import com.mjyuttype.ime.models.CompositionType
 import com.mjyuttype.ime.models.Converter
@@ -1450,25 +1451,18 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
         val candidateSyllables: MutableStateFlow<List<String>> by lazy { MutableStateFlow(emptyList()) }
 
         /**
-         * 讀音欄排序：按每個讀音在候選池裡「最常用字」的詞庫排名排，不用候選池的出現順序。
+         * 讀音欄排序：**照候選的先後抄下來**，不再按詞庫編號另排一套。
          *
-         * 九鍵 J/L/K 同格，joeng / loeng / koeng 的編碼完全一樣。舊寫法按候選池先後去重，
-         * 結果只有冷門字的 koeng 反而佔了最左邊，joeng / loeng 要滑動才看得到。
-         * 詞庫排名（Lexicon.number = rowid）越小越常用：loeng 的「兩」179、
-         * joeng 的「羊」191、koeng 的「強」1864，所以順序變成 loeng → joeng → koeng。
+         * 舊版按「該讀音在詞庫裡最常用字的編號」排，好處是同碼時冷門讀音不會搶到最左，
+         * 壞處是與右側候選完全脫鈎：音區鍵盤的候選先後含點擊落點、聲調匹配、用戶歷史詞頻，
+         * 讀音欄卻只看詞庫排名，於是出現「右邊第一條是 gam、左邊第一條寫 gaa」的錯位，
+         * 使用者根本看不出這個順序是按甚麼排的（回報：不知道按甚麼順序排布）。
+         *
+         * 改成照抄候選順序後，兩邊永遠一致，排序依據也只剩一句話：右邊第一條的讀音排第一。
+         * 詳細理由見 [CandidateSyllableOrder]。
          */
-        private fun orderSyllablesByLexiconRank(source: List<Candidate>): List<String> =
-                source.asSequence()
-                        .filter { it.isCantonese && it.text.isNotBlank() }
-                        .mapNotNull { item ->
-                                val syllable = JyutpingSyllableTool.firstWithoutTone(item.lexicon.romanization)
-                                if (syllable.isEmpty()) null else syllable to item.lexicon.number
-                        }
-                        .groupBy(keySelector = { it.first }, valueTransform = { it.second })
-                        .map { (syllable, ranks) -> syllable to (ranks.minOrNull() ?: Int.MAX_VALUE) }
-                        .sortedBy { it.second }
-                        .map { it.first }
-                        .toList()
+        private fun orderSyllablesByCandidateRank(source: List<Candidate>): List<String> =
+                CandidateSyllableOrder.of(source)
 
         /**
          * 依目前候選池重新計算可篩選讀音，並校正失效的篩選值。
@@ -1491,7 +1485,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
          *               這樣列表不會因為顯示上限（120 / 240 條）而少掉本來有字的讀音。
          */
         private fun refreshCandidateSyllables(source: List<Candidate> = candidates.value) {
-                val fresh: List<String> = orderSyllablesByLexiconRank(source)
+                val fresh: List<String> = orderSyllablesByCandidateRank(source)
                 candidateSyllables.value = fresh
                 val current: String? = syllableFilter.value
                 if (current != null && fresh.none { it == current }) {
@@ -2113,7 +2107,7 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                 // 這樣點過的讀音仍在原位、隨時能切換到下一個。
                 // 讀音一律用 firstWithoutTone 取（與展開頁篩選欄同一套規則），
                 // 空候選直接跳過：詞庫裡沒有字可出的讀音不該出現在欄裡。
-                val syllables: List<String> = orderSyllablesByLexiconRank(toneOrdered)
+                val syllables: List<String> = orderSyllablesByCandidateRank(toneOrdered)
                 // shouldRefresh 表示輸入序列剛變過、需要換一批候選。
                 // 舊版在這裡無條件清空選中讀音：用戶點了側欄讀音後，
                 // 若正好趕上一次落後完成的後台查詢，選擇會被它清掉，看起來像「點了沒反應」。
@@ -2439,7 +2433,13 @@ class JyutpingInputMethodService: LifecycleInputMethodService(),
                         )
                         // 兜底：候選清單裡若全是「吃滿全部格位」的長詞，就補第一音節的單字。
                         // 否則詞庫剛好沒有這個詞時，使用者會看到一條候選、退無可退。
-                        val hasShorter: Boolean = converted.any { it.text.length < result.syllableCount }
+                        //
+                        // 判斷要看**吃了幾格**，不是字數：打 9 格時前 6 格構成的三字詞，
+                        // 字數與音節數相等，但它只吃了 6 格、後面還有一個完整音節，
+                        // 這正是「先選這一詞、再繼續打」的正常用法。
+                        // 舊寫法按字數比，會把它算成吃滿，接著補第一音節的單字（我／餓／鵝），
+                        // 反而把剛打出來的詞擠掉。
+                        val hasShorter: Boolean = converted.any { it.lexicon.inputCount < taps.size }
                         val fallback: List<Candidate> = if (hasShorter) {
                                 emptyList()
                         } else {
